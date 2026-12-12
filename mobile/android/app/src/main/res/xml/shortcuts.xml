@@ -8,7 +8,7 @@
         android:shortcutLongLabel="@string/shortcut_change_server">
         <intent
             android:action="io.github.adityaongit.pulse.CHANGE_SERVER"
-            android:targetPackage="io.github.adityaongit.pulse"
+            android:targetPackage="dev.menzo.zortbit"
             android:targetClass="io.github.adityaongit.pulse.MainActivity" />
     </shortcut>
 </shortcuts>

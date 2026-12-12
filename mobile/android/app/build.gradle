@@ -11,7 +11,7 @@ android {
     namespace = "io.github.adityaongit.pulse"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "io.github.adityaongit.pulse"
+        applicationId "dev.menzo.zortbit"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode((System.getenv('PULSE_VERSION_CODE') ?: '1') as int)

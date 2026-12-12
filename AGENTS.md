@@ -63,6 +63,14 @@ Run `pnpm typecheck && pnpm lint && pnpm test` before every commit. Run `pnpm e2
 - **Admin dashboard.** `src/app/admin/` is its own frame, not the app shell; every page calls `adminGate()` and every action checks `isAdmin` itself. It never shows health data. Password reset is owner-only. `pnpm seed:people` fills a local database with sample people and invites.
 - **Users.** Every per-user table has `user_id`; every query and write filters on it (`ctx.userId`). `src/server/queries/isolation.test.ts` checks no screen leaks another user's data.
 
+## Fork notes
+
+This checkout is canmenzo/zortBit, a fork of adityaongit/pulse. Here these override the Git rules above:
+
+- Commit with the locally configured git identity and push to `origin`.
+- The upstream rules about committing as the `adityaongit` identity, never using `gh`, and the protected `main` do not apply.
+- Builds and tests run on the Mac mini, not on Windows.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know

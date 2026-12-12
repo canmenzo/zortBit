@@ -1,6 +1,7 @@
 {
   "name": "pulse-mobile",
   "private": true,
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "sync": "cap sync",

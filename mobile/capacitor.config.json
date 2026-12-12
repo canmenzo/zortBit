@@ -1,6 +1,6 @@
 {
-  "appId": "io.github.adityaongit.pulse",
-  "appName": "Pulse",
+  "appId": "dev.menzo.zortbit",
+  "appName": "zortBit",
   "webDir": "www",
   "backgroundColor": "#101518",
   "appendUserAgent": "PulseApp",
