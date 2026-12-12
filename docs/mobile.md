@@ -126,7 +126,21 @@ The IPA carries no signature and no entitlements, so any Apple ID can re-sign it
 (Sideloadly, AltStore, …) and a free Apple ID. A free Apple ID's signature lasts 7 days; re-sign and reinstall
 before it runs out.
 
-Releases are tagged `zortbit-v<version>` (`zortbit-v0.1.0`), with the IPA attached.
+### Signed APK
+
+With JDK 21 (`JAVA_HOME`), the Android SDK (`ANDROID_HOME`, platform 36) and a signing key from
+[Sign a release](#sign-a-release) (`keystore.properties` or the `PULSE_KEYSTORE_FILE`, `PULSE_KEYSTORE_PASSWORD`,
+`PULSE_KEY_ALIAS` and `PULSE_KEY_PASSWORD` variables):
+
+```sh
+mobile/scripts/build-apk.sh
+```
+
+It mirrors the IPA script (clean tree, same version and build number), runs `cap sync android` and
+`./gradlew testDebugUnitTest assembleRelease`, writes `.scratch/dist/zortBit-android-v<version>.apk` and prints the
+signing certificate and SHA-256. Keep using the same key, or Android refuses the update until the app is uninstalled.
+
+Releases are tagged `zortbit-v<version>` (`zortbit-v0.1.0`), with the IPA and APK attached.
 
 ### Connect Google on iPhone
 
