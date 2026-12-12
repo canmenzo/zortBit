@@ -128,6 +128,45 @@ describe("better-auth", () => {
     expect(await codeOf(api.revokeOtherSessions({ headers }))).toBe("DEMO_LOCKED");
     await signedIn(DEMO_EMAIL, DEMO_PASSWORD); // the next visitor still gets in
   });
+
+  it("under an https APP_URL, sign-in sets an HttpOnly, Secure, SameSite=Lax session cookie", async () => {
+    const origin = "https://pulse.example.com";
+    h.cfg = parseConfig({ DATA_SOURCE: "google", GOOGLE_CLIENT_ID: "c", GOOGLE_CLIENT_SECRET: "s", SIGNUP: "open", APP_URL: origin });
+    db = await freshDb();
+    await getAuth().api.signUpEmail({ body: ADA });
+    const res = await getAuth().handler(
+      new Request(`${origin}/api/auth/sign-in/email`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin },
+        body: JSON.stringify({ email: ADA.email, password: ADA.password }),
+      }),
+    );
+    expect(res.status).toBe(200);
+    const cookie = res.headers.getSetCookie().find((c) => c.split("=")[0].endsWith("session_token"));
+    expect(cookie).toBeDefined();
+    const attrs = (cookie ?? "").split(";").map((a) => a.trim().toLowerCase());
+    expect(attrs).toContain("httponly");
+    expect(attrs).toContain("secure");
+    expect(attrs).toContain("samesite=lax");
+  });
+
+  it("change-email leaves a member's email as it was, so an unused ADMIN_EMAILS address stays unreachable", async () => {
+    const BOSS = "boss@example.com";
+    h.cfg = parseConfig({ DATA_SOURCE: "google", GOOGLE_CLIENT_ID: "c", GOOGLE_CLIENT_SECRET: "s", SIGNUP: "open", ADMIN_EMAILS: BOSS });
+    db = await freshDb(); // has the test user, so BOSS can't sign up
+    await getAuth().api.signUpEmail({ body: ADA });
+    const headers = await signedIn(ADA.email, ADA.password);
+    headers.set("content-type", "application/json");
+    headers.set("origin", "http://localhost:3000");
+    const res = await getAuth().handler(
+      new Request("http://localhost:3000/api/auth/change-email", { method: "POST", headers, body: JSON.stringify({ newEmail: BOSS, callbackURL: "/" }) }),
+    );
+    expect(res.ok).toBe(false);
+    const [ada] = await db.select().from(user).where(eq(user.username, ADA.username));
+    expect(ada.email).toBe(ADA.email);
+    expect(await isAdmin(db, ada.id)).toBe(false);
+    expect(await db.select().from(user).where(eq(user.email, BOSS))).toEqual([]);
+  });
 });
 
 /** A sign-up over HTTP, as the browser makes it: the status and better-auth's error code. */
