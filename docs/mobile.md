@@ -100,8 +100,38 @@ pnpm exec cap sync ios
 pnpm ios                  # opens Xcode
 ```
 
-In Xcode, pick your team under Signing & Capabilities (change the bundle id if `io.github.adityaongit.pulse` is
-taken for your team), then run on a device, or Product › Archive for TestFlight.
+In Xcode, pick your team under Signing & Capabilities (change the bundle id if `dev.menzo.zortbit` is taken for
+your team), then run on a device, or Product › Archive for TestFlight.
+
+## This fork (zortBit)
+
+This is canmenzo/zortBit. The app is named **zortBit** with the bundle id and Android `applicationId`
+`dev.menzo.zortbit`; the Android Java package stays `io.github.adityaongit.pulse` so upstream merges stay clean.
+The version lives only in `mobile/package.json`; the build script passes it to Xcode.
+
+### Unsigned IPA
+
+On a Mac with Xcode, Node and pnpm, from any directory:
+
+```sh
+mobile/scripts/build-ipa.sh
+```
+
+It refuses a dirty git tree, runs `pnpm install --frozen-lockfile` and `cap sync ios`, and builds Release for
+`iphoneos` with code signing off. The build number is the commit count (`BUILD_NUMBER`, else 1, in a copy without
+`.git`). It writes `.scratch/dist/zortBit-ios-v<version>-unsigned.ipa` at the repo root and prints the bundle id,
+version and SHA-256. Derived data goes to `.scratch/dd`.
+
+The IPA carries no signature and no entitlements, so any Apple ID can re-sign it: sideload it with a re-signing tool
+(Sideloadly, AltStore, …) and a free Apple ID. A free Apple ID's signature lasts 7 days; re-sign and reinstall
+before it runs out.
+
+Releases are tagged `zortbit-v<version>` (`zortbit-v0.1.0`), with the IPA attached.
+
+### Connect Google on iPhone
+
+Connect Google opens in Safari, which has its own Pulse session. Sign in to the server in Safari once and connect
+Google there; the server keeps the connection, so the app uses it from then on.
 
 ## Rebrand it for your fork
 

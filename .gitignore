@@ -54,3 +54,6 @@ npm-debug.log*
 
 # This machine's compose additions (scripts/deploy.sh loads it when present)
 compose.override.yaml
+
+# Local builds and scratch runs (mobile/scripts/build-ipa.sh writes here)
+/.scratch/
