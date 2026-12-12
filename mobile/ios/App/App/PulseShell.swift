@@ -36,6 +36,9 @@ enum ServerStore {
 }
 
 class MainViewController: CAPBridgeViewController {
+    // WKWebView holds its navigation delegate weakly.
+    private var navigation: ShellNavigation?
+
     override open func instanceDescriptor() -> InstanceDescriptor {
         let descriptor = super.instanceDescriptor()
         if !ServerStore.consumePicker(), let url = ServerStore.url {
@@ -47,15 +50,65 @@ class MainViewController: CAPBridgeViewController {
 
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(PulseServerPlugin())
+        guard let bridge = bridge as? CapacitorBridge, let webView = bridge.webView else { return }
+        // The web app's Back assumes the iOS edge swipe walks its history.
+        webView.allowsBackForwardNavigationGestures = true
+        navigation = ShellNavigation(bridge.webViewDelegationHandler, errorURL: bridge.config.errorPathURL)
+        webView.navigationDelegate = navigation
         // Capacitor answers plugin calls from any page in this WebView, the server and its sign-in proxy included.
         // Only the bundled pages (picker, error page) need native access, so calls from anywhere else are dropped.
-        guard let bridge = bridge as? CapacitorBridge, let controller = bridge.webView?.configuration.userContentController else { return }
+        let controller = webView.configuration.userContentController
         controller.removeScriptMessageHandler(forName: "bridge")
         controller.add(BundledPagesOnly(bridge.webViewDelegationHandler, local: bridge.config.localURL), name: "bridge")
     }
 
     static func reload(in window: UIWindow?) {
         window?.rootViewController = MainViewController()
+    }
+}
+
+// Capacitor's navigation delegate plus what it lacks on iOS: a 5xx from the server shows the bundled error page
+// (Pulse's own 4xx pages stay), and a cancelled load does not.
+final class ShellNavigation: NSObject, WKNavigationDelegate {
+    private let capacitor: WebViewDelegationHandler
+    private let errorURL: URL?
+
+    init(_ capacitor: WebViewDelegationHandler, errorURL: URL?) {
+        self.capacitor = capacitor
+        self.errorURL = errorURL
+    }
+
+    override func responds(to aSelector: Selector!) -> Bool {
+        super.responds(to: aSelector) || capacitor.responds(to: aSelector)
+    }
+
+    override func forwardingTarget(for aSelector: Selector!) -> Any? {
+        capacitor.responds(to: aSelector) ? capacitor : super.forwardingTarget(for: aSelector)
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+        guard navigationResponse.isForMainFrame, let errorURL,
+              let status = (navigationResponse.response as? HTTPURLResponse)?.statusCode, status >= 500 else {
+            return decisionHandler(.allow)
+        }
+        decisionHandler(.cancel)
+        webView.load(URLRequest(url: errorURL))
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if !Self.cancelled(error) { capacitor.webView(webView, didFail: navigation, withError: error) }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if !Self.cancelled(error) { capacitor.webView(webView, didFailProvisionalNavigation: navigation, withError: error) }
+    }
+
+    // A load replaced by another, or stopped by a policy decision (102, "frame load interrupted", which the 5xx cancel
+    // above raises too). Capacitor would answer either with the error page.
+    private static func cancelled(_ error: Error) -> Bool {
+        let error = error as NSError
+        return (error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled)
+            || (error.domain == "WebKitErrorDomain" && error.code == 102)
     }
 }
 

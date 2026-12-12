@@ -35,12 +35,20 @@
     current = url ?? null;
     const detail = document.getElementById("detail");
     if (webview) detail.textContent = "This phone’s Android System WebView is too old to open your server safely. Update it from the Play Store, then try again.";
-    else if (current) detail.textContent = `${new URL(current).host} didn’t answer. Check your connection, or whether the server is up.`;
+    else if (current) {
+      const { host, hostname } = new URL(current);
+      const tailscale = hostname.endsWith(".ts.net") ? " Is Tailscale connected?" : "";
+      detail.textContent = `${host} didn’t answer. Check your connection, or whether the server is up.${tailscale}`;
+    }
   });
   const retry = () => (current ? server.set({ url: current }) : server.pick());
   document.getElementById("retry").addEventListener("click", retry);
   document.getElementById("change").addEventListener("click", () => server.pick());
-  if (!webview) addEventListener("online", retry);
+  if (!webview) {
+    addEventListener("online", retry);
+    // Back from another app (the Tailscale app, say): try again.
+    document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && retry());
+  }
 </script>
 </body>
 </html>

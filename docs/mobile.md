@@ -26,9 +26,9 @@ flowchart TD
 |---|---|---|
 | Config | `mobile/capacitor.config.json` | App id, name, background, `errorPath`. No `server.url`: the server is chosen at runtime. |
 | Picker | `mobile/www/index.html` | Bundled. Normalises the address to an `https://` origin and checks that it answers (any HTTP status counts, so a sign-in redirect from an access proxy passes). |
-| Error page | `mobile/www/error.html` | Bundled and self-contained. Shown when the server can't be reached or answers 5xx; Pulse's own 404s stay visible. |
+| Error page | `mobile/www/error.html` | Bundled and self-contained. Shown when the server can't be reached or answers 5xx; Pulse's own 404s stay visible. Asks "Is Tailscale connected?" for a `*.ts.net` server, and tries again when the app comes back to the foreground. |
 | Android runtime | `mobile/android/app/src/main/java/.../MainActivity.java`, `ServerStore.java`, `PulseServerPlugin.java`, `ShellWebViewClient.java` | The app's origin stays the bundled `https://localhost`; the saved server is loaded as a plain page that `ShellWebViewClient` lets into the WebView. System Back walks the server's history. |
-| iOS runtime | `mobile/ios/App/App/PulseShell.swift`, `SceneDelegate.swift` | Sets the saved server through `instanceDescriptor()`, and answers plugin calls only from the bundled `capacitor://localhost` pages. |
+| iOS runtime | `mobile/ios/App/App/PulseShell.swift`, `SceneDelegate.swift` | Sets the saved server through `instanceDescriptor()`, and answers plugin calls only from the bundled `capacitor://localhost` pages. `ShellNavigation` wraps Capacitor's navigation delegate: a main-frame 5xx loads the error page (Capacitor has no response check on iOS), and a cancelled load doesn't. |
 | `PulseServer` plugin | both | `get()`, `set({ url })`, `pick()`. `set` and `pick` restart the WebView. Callable from the bundled pages only. |
 | Change server | Android `res/xml/shortcuts.xml`, iOS `UIApplicationShortcutItems` | Long-press the app icon. |
 | Icons and launch screens | `mobile/scripts/gen-assets.py` → `mobile/assets/` → `pnpm assets` | Same mark and colours as the PWA icons. |
@@ -150,7 +150,7 @@ Google there; the server keeps the connection, so the app uses it from then on.
 | Connect Google | Opens in the browser, which must be signed in to Pulse | Same | In place |
 | Offline copy of the last pages | Yes (Pulse's service worker runs in the WebView) | No (WKWebView runs service workers only for app-bound domains) | Yes |
 | Long-press shortcuts | Change server | Change server | Check in, Recovery, Sleep |
-| Back | System back walks the page's history; on the first page the app goes to the background | Edge swipe is off; the header's Back works | As the browser |
+| Back | System back walks the page's history; on the first page the app goes to the background | Edge swipe walks the page's history; the header's Back works too | As the browser |
 
 ## Decisions and dead ends
 

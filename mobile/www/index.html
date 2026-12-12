@@ -93,7 +93,8 @@
     connect.disabled = false;
     connect.textContent = "Connect";
     if (!ok) {
-      error.textContent = "Couldn’t reach that server. Check the address and your connection.";
+      const tailscale = new URL(result.value).hostname.endsWith(".ts.net") ? " Is Tailscale connected?" : "";
+      error.textContent = `Couldn’t reach that server. Check the address and your connection.${tailscale}`;
       return;
     }
     server.set({ url: result.value });
