@@ -18,3 +18,12 @@ it("a tampered blob or another secret reads as null, never as a wrong key", () =
   expect(decryptKey(a, "t".repeat(32))).toBeNull();
   expect(decryptKey(Buffer.alloc(5), SECRET)).toBeNull();
 });
+
+it("a blob sealed under one label never opens under another; the default label is the coach key's", () => {
+  const coach = encryptKey("sk-test-123", SECRET);
+  expect(decryptKey(coach, SECRET, "pulse:coach-key")).toBe("sk-test-123");
+  expect(decryptKey(coach, SECRET, "pulse:google-token")).toBeNull();
+  const token = encryptKey("rt-1", SECRET, "pulse:google-token");
+  expect(decryptKey(token, SECRET, "pulse:google-token")).toBe("rt-1");
+  expect(decryptKey(token, SECRET)).toBeNull();
+});

@@ -2,8 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import type { Db } from "../../db";
 import { oauthTokens } from "../../db/schema";
+import { decryptKey, encryptKey } from "../../coach/crypto";
 import { addUser, freshDb, USER } from "../../testing";
 import { authUrl, consumeState, createState, exchangeCode, getAccessToken, GoogleError, hasGrant, LOGIN_SCOPES, missingScopes, revokeGrant, SCOPES } from "./oauth";
+
+// No secret by default (dev, tests): tokens are stored as is. "tokens at rest" sets one.
+const h = vi.hoisted((): { secret: string | null } => ({ secret: null }));
+vi.mock("../../config", async (orig) => ({ ...(await orig<object>()), getConfig: () => ({ authSecret: h.secret }) }));
 
 const google = { clientId: "cid", clientSecret: "csecret" };
 const NOW = Date.parse("2026-10-02T06:00:00Z");
@@ -24,6 +29,7 @@ const seed = async (o: Partial<typeof oauthTokens.$inferInsert> = {}) =>
   db.insert(oauthTokens).values({ userId: USER, accessToken: "at-old", refreshToken: "rt-old", expiresAt: T + 3600, scope: "s", updatedAt: T, ...o });
 
 beforeEach(async () => {
+  h.secret = null;
   db = await freshDb();
 });
 
@@ -286,5 +292,92 @@ describe("per user", () => {
     await expectGoogleError(getAccessToken(db, other, google, { fetch: tokenStub(), now: () => NOW }), "not_connected");
     await revokeGrant(db, other, { fetch: tokenStub() });
     expect(await row()).toBeDefined();
+  });
+});
+
+describe("tokens at rest", () => {
+  const SECRET = "s".repeat(32);
+  const LABEL = "pulse:google-token";
+  const sealed = (token: string, secret = SECRET) => `enc:${encryptKey(token, secret, LABEL).toString("base64")}`;
+  const opened = (stored: string | undefined) => {
+    expect(stored).toMatch(/^enc:/);
+    return decryptKey(Buffer.from(String(stored).slice(4), "base64"), SECRET, LABEL);
+  };
+  const get = (f: typeof fetch, now = NOW) => getAccessToken(db, USER, google, { fetch: f, now: () => now });
+  const refreshed = (o: Record<string, unknown> = {}) => tokenStub(json(200, { access_token: "at-new", expires_in: 3600, ...o }));
+
+  beforeEach(() => {
+    h.secret = SECRET;
+  });
+
+  it("exchangeCode stores sealed tokens, and getAccessToken returns the raw one", async () => {
+    const tokens = tokenStub(json(200, { access_token: "at-1", refresh_token: "rt-1", expires_in: 3600, id_token: idToken() }));
+    const f = vi.fn<typeof fetch>(async (url, init) => (String(url).endsWith("/users/me/identity") ? json(200, {}) : tokens(url, init)));
+    await exchangeCode(db, USER, { google, redirectUri: "https://p.example/oauth/callback", code: "c0de", fetch: f, now: () => NOW });
+    const r = await row();
+    expect(opened(r?.accessToken)).toBe("at-1");
+    expect(opened(r?.refreshToken)).toBe("rt-1");
+    expect(`${r?.accessToken} ${r?.refreshToken}`).not.toMatch(/at-1|rt-1/);
+    const none = tokenStub();
+    expect(await get(none)).toBe("at-1");
+    expect(none.mock.calls).toHaveLength(0);
+  });
+
+  it("a refresh sends Google the raw refresh token and seals what it stores", async () => {
+    await seed({ accessToken: sealed("at-old"), refreshToken: sealed("rt-old"), expiresAt: T - 1 });
+    const f = refreshed();
+    expect(await get(f)).toBe("at-new");
+    expect(sent(f).refresh_token).toBe("rt-old");
+    const r = await row();
+    expect(opened(r?.accessToken)).toBe("at-new");
+    expect(opened(r?.refreshToken)).toBe("rt-old");
+    await get(refreshed({ refresh_token: "rt-new" }), NOW + 7200_000);
+    expect(opened((await row())?.refreshToken)).toBe("rt-new");
+  });
+
+  it("a plaintext row from before encryption is read, then sealed by its first refresh", async () => {
+    await seed();
+    const none = tokenStub();
+    expect(await get(none)).toBe("at-old");
+    expect(none.mock.calls).toHaveLength(0);
+    expect(await hasGrant(db, USER)).toBe(true);
+    const f = refreshed();
+    await get(f, NOW + 7200_000);
+    expect(sent(f).refresh_token).toBe("rt-old");
+    const r = await row();
+    expect(opened(r?.accessToken)).toBe("at-new");
+    expect(opened(r?.refreshToken)).toBe("rt-old");
+  });
+
+  it("an access token that no longer opens is refreshed with a readable refresh token", async () => {
+    await seed({ accessToken: sealed("at-old", "t".repeat(32)), refreshToken: sealed("rt-old") });
+    const f = refreshed();
+    expect(await get(f)).toBe("at-new");
+    expect(sent(f).refresh_token).toBe("rt-old");
+  });
+
+  it("a row sealed under another secret is auth_revoked without asking Google, and sign-in asks for consent", async () => {
+    await seed({ accessToken: sealed("at-old", "t".repeat(32)), refreshToken: sealed("rt-old", "t".repeat(32)) });
+    expect(await hasGrant(db, USER)).toBe(false);
+    const f = tokenStub();
+    await expectGoogleError(get(f), "auth_revoked");
+    expect(f.mock.calls).toHaveLength(0);
+    expect((await row())?.revokedAt).toBe(T);
+  });
+
+  it("revokeGrant forgets a row sealed under another secret without calling Google", async () => {
+    await seed({ accessToken: sealed("at-old", "t".repeat(32)), refreshToken: sealed("rt-old", "t".repeat(32)) });
+    const f = tokenStub();
+    await revokeGrant(db, USER, { fetch: f });
+    expect(f.mock.calls).toHaveLength(0);
+    expect(await row()).toBeUndefined();
+  });
+
+  it("revokeGrant sends Google the raw refresh token of a sealed row", async () => {
+    await seed({ accessToken: sealed("at-old"), refreshToken: sealed("rt-old") });
+    const f = tokenStub(new Response("", { status: 200 }));
+    await revokeGrant(db, USER, { fetch: f });
+    expect(sent(f)).toEqual({ token: "rt-old" });
+    expect(await row()).toBeUndefined();
   });
 });

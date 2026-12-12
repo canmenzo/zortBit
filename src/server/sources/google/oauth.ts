@@ -3,9 +3,15 @@
 //
 // Hygiene rule: errors and logs carry a status and a short code only, never a token or a response
 // body. JSON.parse's own error quotes the input, so bodies are parsed through parseJson.
+//
+// Tokens at rest: `enc:` + base64 of an AES-256-GCM blob (coach/crypto.ts) under a key derived from
+// BETTER_AUTH_SECRET. Without a secret (dev, tests) they are stored as is. Plaintext rows from before
+// encryption are still read, and sealed by their next refresh.
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { decodeJwt } from "jose";
+import { decryptKey, encryptKey } from "../../coach/crypto";
+import { getConfig } from "../../config";
 import type { Db } from "../../db";
 import { oauthTokens } from "../../db/schema";
 
@@ -66,6 +72,20 @@ async function storeTokens(where: string, write: () => Promise<unknown>): Promis
   } catch {
     throw new GoogleError("token_store_failed", undefined, where);
   }
+}
+
+const TOKEN_LABEL = "pulse:google-token";
+
+function sealToken(token: string): string {
+  const secret = getConfig().authSecret;
+  return secret ? `enc:${encryptKey(token, secret, TOKEN_LABEL).toString("base64")}` : token;
+}
+
+/** The token, or null when it was sealed under another secret (or the secret is gone): the grant needs a reconnect. */
+function openToken(stored: string): string | null {
+  if (!stored.startsWith("enc:")) return stored;
+  const secret = getConfig().authSecret;
+  return secret ? decryptKey(Buffer.from(stored.slice(4), "base64"), secret, TOKEN_LABEL) : null;
 }
 
 type Google = { clientId: string; clientSecret: string };
@@ -164,10 +184,16 @@ async function tokenRequest(fetchFn: typeof fetch, params: Record<string, string
   };
 }
 
-/** True when a grant is stored and not revoked: sign-in can skip the consent screen. */
+/**
+ * True when a grant is stored, not revoked and its refresh token still opens: sign-in can skip the consent screen.
+ * After a secret change the consent screen is what brings back a refresh token.
+ */
 export async function hasGrant(db: Db, userId: number): Promise<boolean> {
-  const [row] = await db.select({ revokedAt: oauthTokens.revokedAt }).from(oauthTokens).where(eq(oauthTokens.userId, userId));
-  return !!row && row.revokedAt === null;
+  const [row] = await db
+    .select({ revokedAt: oauthTokens.revokedAt, refreshToken: oauthTokens.refreshToken })
+    .from(oauthTokens)
+    .where(eq(oauthTokens.userId, userId));
+  return !!row && row.revokedAt === null && openToken(row.refreshToken) !== null;
 }
 
 /**
@@ -237,14 +263,14 @@ export async function exchangeCode(
     await storeTokens("token exchange", () =>
       db
         .update(oauthTokens)
-        .set({ accessToken: r.accessToken, expiresAt: t + r.expiresIn, updatedAt: t, ...who })
+        .set({ accessToken: sealToken(r.accessToken), expiresAt: t + r.expiresIn, updatedAt: t, ...who })
         .where(eq(oauthTokens.userId, userId)),
     );
     return account;
   }
   const row = {
-    accessToken: r.accessToken,
-    refreshToken: r.refreshToken,
+    accessToken: sealToken(r.accessToken),
+    refreshToken: sealToken(r.refreshToken),
     expiresAt: t + r.expiresIn,
     scope: r.scope ?? SCOPES.join(" "),
     revokedAt: null,
@@ -293,19 +319,23 @@ export async function googleAge(db: Db, userId: number, google: Google, o: Deps 
  * Disconnect: revokes the grant at Google (every scope Pulse holds, as if removed under Google Account ›
  * Third-party access), then forgets it. The stored data stays. Google answering 400 means the token was
  * already invalid, which is the goal anyway; a network failure throws and keeps the row, so it can be retried.
+ * A token that no longer opens (the secret changed) can't be revoked, so the row is just forgotten.
  */
 export async function revokeGrant(db: Db, userId: number, o: Deps = {}): Promise<void> {
   const { fetch: fetchFn = fetch } = o;
   const [row] = await db.select().from(oauthTokens).where(eq(oauthTokens.userId, userId));
   if (!row) return;
-  const res = await fetchFn(REVOKE_URL, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ token: row.refreshToken }),
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-  });
-  await res.body?.cancel();
-  if (!res.ok && res.status !== 400) throw new GoogleError(`http_${res.status}`, res.status, "revoke");
+  const refreshToken = openToken(row.refreshToken);
+  if (refreshToken !== null) {
+    const res = await fetchFn(REVOKE_URL, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token: refreshToken }),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    await res.body?.cancel();
+    if (!res.ok && res.status !== 400) throw new GoogleError(`http_${res.status}`, res.status, "revoke");
+  }
   await db.delete(oauthTokens).where(eq(oauthTokens.userId, userId));
 }
 
@@ -324,14 +354,21 @@ export async function getAccessToken(db: Db, userId: number, google: Google, o: 
   if (!row) throw new GoogleError("not_connected");
   if (row.revokedAt !== null) throw new GoogleError("auth_revoked");
   const t = Math.floor(now() / 1000);
-  if (!force && row.expiresAt > t + EXPIRY_MARGIN_S) return row.accessToken;
+  // An access token that doesn't open is refreshed like an expired one.
+  const accessToken = openToken(row.accessToken);
+  if (!force && accessToken !== null && row.expiresAt > t + EXPIRY_MARGIN_S) return accessToken;
+  const refreshToken = openToken(row.refreshToken);
+  if (refreshToken === null) {
+    await markRevoked(db, userId, now());
+    throw new GoogleError("auth_revoked", undefined, "token refresh");
+  }
 
   const r = await tokenRequest(
     fetchFn,
     {
       client_id: google.clientId,
       client_secret: google.clientSecret,
-      refresh_token: row.refreshToken,
+      refresh_token: refreshToken,
       grant_type: "refresh_token",
     },
     "token refresh",
@@ -348,9 +385,9 @@ export async function getAccessToken(db: Db, userId: number, google: Google, o: 
     db
       .update(oauthTokens)
       .set({
-        accessToken: r.accessToken,
+        accessToken: sealToken(r.accessToken),
         expiresAt: t + r.expiresIn,
-        refreshToken: r.refreshToken ?? row.refreshToken,
+        refreshToken: sealToken(r.refreshToken ?? refreshToken),
         scope: r.scope ?? row.scope,
         updatedAt: t,
       })

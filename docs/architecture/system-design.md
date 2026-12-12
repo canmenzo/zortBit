@@ -567,7 +567,7 @@ are user 3's generated demo data** (`hr_days`: 183 rows, 5,676 samples per row o
 | Table | Purpose | Key and indexes | Written by | Read by | Size per user-day |
 |---|---|---|---|---|---|
 | `user`, `session`, `account`, `verification`, `rate_limit` | better-auth, plus Pulse's `role`, `coach_allowed` on `user` | ids; unique email, username, token; `session_userId_idx`, `account_userId_idx`, `verification_identifier_idx` (`schema.ts:17-100`) | better-auth, `admin.ts` | auth, admin | not per day |
-| `oauth_tokens` | one Google grant per user: access and refresh token, scope, `revoked_at`, Google email, name, picture | PK `user_id` (`:117-128`) | `oauth.ts:245-256`, `:347-358`, `markRevoked`, `avatar.ts` | worker, oauth, settings, log access | not per day |
+| `oauth_tokens` | one Google grant per user: access and refresh token, scope, `revoked_at`, Google email, name, picture | PK `user_id` (`:117-128`) | `oauth.ts:262-283`, `:384-395`, `markRevoked`, `avatar.ts` | worker, oauth, settings, log access | not per day |
 | `sync_state` | one row per user and data type: cursor, backfill progress, last attempt, success, error | PK `(user_id, type)` (`:131-144`) | `sync.ts:107-111` | settings, shell status | tiny |
 | `raw_payloads` | gzipped raw Google pages, 7-day retention | PK serial; unique `(user_id, type, range_start, range_end, body_hash)`; index `fetched_at` (`:147-160`) | `client.ts:85-98` | **nothing** (no reader) | 324 rows in dev; size not measured separately |
 | `hr_days` | band heart rate, one row per user and UTC day: `offsets int4[]`, `values int2[]` | PK `(user_id, bucket)` (`:166-175`) | `samples.ts:59-110` (sync, live pull), `writeSamples` (seed) | stage 1, sleep and heart-rate pages, `lastSample`, `sampleRange` | total 6,560 kB for 183 rows = **36.7 kB per row**. Columns: `offsets` 22,725 B (about 4.0 B per sample, effectively uncompressed), `values` 3,943 B (compressed from 2 B per sample). See [8.3](#83-storage). |
@@ -1299,7 +1299,7 @@ adds `userId` to every row) and `prune` (`:313`, `:317`). The coach tools close 
 
 | Secret | Where | Protection |
 |---|---|---|
-| Google access and refresh tokens | `oauth_tokens.access_token`, `refresh_token` (`schema.ts:117-128`) | **Stored as plain text.** No encryption code touches them (`oauth.ts:63-69`, `:245-256`). A database dump holds every user's refresh token (`docs/setup.md:315`). Errors and logs carry status and code only (`oauth.ts:4-5`, `:51-60`). |
+| Google access and refresh tokens | `oauth_tokens.access_token`, `refresh_token` (`schema.ts:117-128`) | AES-256-GCM through `coach/crypto.ts`, key from HKDF of `BETTER_AUTH_SECRET` under its own label `pulse:google-token`; stored as `enc:` plus base64 in the same `text` columns (`oauth.ts:7-9`, `:77-89`). Without a secret (dev, tests) they stay plain text; rows from before encryption are read as is and sealed by their next refresh. Rotating the secret makes them unreadable: the grant is marked revoked and the user reconnects, and Disconnect deletes the row without calling Google (`oauth.ts:324-340`, `:351-397`). Once every row has refreshed once, a database dump alone holds no usable token, so `.env` must not live in the same backup set (`docs/admin.md`). Errors and logs carry status and code only (`oauth.ts:4-5`, `:57-66`). |
 | Coach API keys | `coach_settings.key_ciphertext` | AES-256-GCM, key from HKDF of `BETTER_AUTH_SECRET`; never sent to the browser or exported (`coach/crypto.ts:1-24`). Rotating the secret makes them unreadable. |
 | Session cookie | better-auth | Signed with `BETTER_AUTH_SECRET`; a demo instance uses a fixed public secret (`auth.ts:34`, `demo.ts:6`). Cookie flags are the library's defaults; not verified here. |
 | Invite tokens | `invites.token_hash` | SHA-256 only (`admin.ts:14`, `:56`). |
@@ -1388,7 +1388,7 @@ the brief and `docs/plans/scale-10k-users.md:21-29`).
 4. Stage 2 deletes every dirty mark for the user at its end (`stage2.ts:174`). Runs are serialised per user by the lock, so a mark added mid-run by another process is lost only if that process does not hold the lock; the
    journal action does write marks without the lock (`actions/journal.ts:54`), so a check-in saved while a run is between stage 1 and stage 2's final transaction can have its dirty mark deleted. The forced `requestSync` that follows
    (`:55`) queues another run (`worker.ts:107`), which reduces but does not remove the gap. Not reproduced.
-5. Google tokens are stored in plain text ([7](#7-security-and-privacy-boundaries)).
+5. Google tokens are encrypted with a key derived from `BETTER_AUTH_SECRET` ([7](#7-security-and-privacy-boundaries)): changing the secret means every user reconnects Google, and a backup that holds both `.env` and the dumps gives the encryption away.
 6. The unverified Google app limit (100 users) and quotas are external facts recorded in `docs/plans/scale-10k-users.md:43-54`; I did not re-check them.
 7. Server-side deploys keep no zero-downtime path: one container, recreated in place (`scripts/deploy.sh:84-85`).
 

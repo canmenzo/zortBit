@@ -51,7 +51,8 @@ per person in **People › Manage**; owners always have it.
 - Each person adds their own provider API key, so the server pays nothing. Admins can't see anyone's key or chats.
 - To offer a model you run yourself (for example Ollama), set `COACH_LOCAL_URL` and `COACH_LOCAL_MODEL` in `.env`.
   It is offered as "This server's model", with no key needed.
-- Changing `BETTER_AUTH_SECRET` makes stored keys unreadable, and everyone has to add their key again.
+- Changing `BETTER_AUTH_SECRET` makes stored keys unreadable, and everyone has to add their key again. Google
+  tokens are encrypted with a key derived from the same secret, so everyone also has to reconnect Google.
 - The coach can log water, food, weight, mood and symptoms (and cycle entries on female profiles) when asked. Each
   entry waits for the person to tap Log, and goes to Google Health as if they had used the log sheet.
 - In **AI coach**, you can edit the coach's instructions and its tool descriptions. Every save is a new version, with
@@ -104,7 +105,10 @@ docker exec pulse-db pg_dump -U pulse -Fc pulse > "$dir/pulse-$(date +%F).dump"
 ls -1t "$dir"/pulse-*.dump | tail -n +15 | xargs -r rm -f
 ```
 
-The dump holds everyone's health data and Google tokens, so encrypt any copy that leaves the machine.
+The dump holds everyone's health data in the clear, so encrypt any copy that leaves the machine. Google tokens and
+coach keys in it are encrypted with a key derived from `BETTER_AUTH_SECRET`, which is only worth something while
+`.env` stays out of the same backup set: back it up separately, or a copy of both hands over every Google grant.
+Restoring a dump on a server with a different secret means everyone reconnects Google and adds their coach key again.
 
 To restore a dump:
 
