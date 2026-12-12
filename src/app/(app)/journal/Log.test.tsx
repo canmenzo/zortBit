@@ -63,7 +63,7 @@ describe("Log", () => {
   it("a sheet whose write scope is missing offers Reconnect Google instead of a form", async () => {
     render(<Log vm={vm({ demo: false, access: { ...all("ok"), mood: "reconnect" } })} />)
     fireEvent.click(screen.getByRole("button", { name: "Log mood" }))
-    expect(await screen.findByRole("link", { name: "Reconnect Google" })).toHaveAttribute("href", "/oauth/start")
+    expect(await screen.findByRole("link", { name: "Reconnect Google" })).toHaveAttribute("href", "/oauth/start?log=mood")
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull()
   })
 })

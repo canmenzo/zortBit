@@ -202,7 +202,7 @@ export function DataSource({ vm, now, googleEmail = null }: { vm: Pick<SettingsV
             Pulse needs new permissions
           </p>
           <p className={cn(BODY, "mt-1")}>
-            To save what you log (water, food, weight, mood, symptoms, cycle) to Google Health, reconnect Google and allow them. Sync keeps working until then.
+            Some Google Health permissions are missing, so parts of Pulse stay empty. Reconnect Google and allow them.
           </p>
           <div className="mt-3">
             <OAuthLink label="Reconnect Google" />

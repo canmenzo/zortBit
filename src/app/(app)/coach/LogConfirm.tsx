@@ -54,7 +54,7 @@ export function LogConfirm({ name, part, onAnswer }: { name: LogToolName; part: 
   const line = `${p.title} · ${p.detail}`
   if (part.state === "output-available") {
     const out = part.output as LogOutput
-    if (!out.logged) return <Status tone="off">Not logged: {out.error === RECONNECT ? "reconnect Google in Settings to allow logging." : out.error}</Status>
+    if (!out.logged) return <Status tone="off">Not logged: {out.error === RECONNECT ? "allow logging it in Journal › Log." : out.error}</Status>
     return <Status tone="done">Logged {line}</Status>
   }
   if (part.state === "output-error") return <Status tone="off">Couldn’t log {line}.</Status>

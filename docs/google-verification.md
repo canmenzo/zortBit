@@ -32,8 +32,9 @@ is capped at about 100 users. For a family instance that is enough; submit only 
 
 ## Scopes (13)
 
-Pulse asks only for what it uses (`SCOPES` in `src/server/sources/google/oauth.ts`), plus `openid`, `email` and
-`profile` for the connected account's name, email and photo in Settings.
+Pulse asks only for what it uses, plus `openid`, `email` and `profile` for the connected account's name, email and
+photo in Settings. Connecting asks for the 8 read scopes (`READ_SCOPES` in `src/server/sources/google/oauth.ts`);
+each write scope is asked for only when the user first logs that kind in Journal › Log.
 
 | Scope | Used for | Where in Pulse |
 |---|---|---|

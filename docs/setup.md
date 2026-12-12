@@ -90,9 +90,10 @@ Pulse reads your data through the Google Health API, so it needs an OAuth client
 3. Go to **APIs & Services › Enable APIs and Services**, search for **Google Health API**, open it and click
    **Enable**.
 4. Set up the consent screen under **Google Auth Platform** (user type **External**, app name, your email). Under
-   **Data access**, add `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`, and the Google Health
-   scopes listed in `SCOPES` in `src/server/sources/google/oauth.ts` (each prefixed with
-   `https://www.googleapis.com/auth/googlehealth.`).
+   **Data access**, add `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`, and all 13 Google Health
+   scopes: the 8 in `READ_SCOPES` in `src/server/sources/google/oauth.ts` and the 5 write scopes in `WRITE_SCOPE`
+   in `src/lib/log.ts` (each prefixed with `https://www.googleapis.com/auth/googlehealth.`, write ones ending in
+   `.writeonly`). Pulse only asks users for a write scope when they first log that kind in Journal › Log.
 5. Under **Audience**, add yourself as a **test user**, again with the Google account your Fitbit uses.
 6. Go to **Credentials › Create Credentials › OAuth client ID**:
    - **Application type**: Web application, with any name.

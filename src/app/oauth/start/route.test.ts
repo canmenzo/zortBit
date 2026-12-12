@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseConfig, type Config } from "@/server/config";
 import type { Db } from "@/server/db";
 import { oauthTokens } from "@/server/db/schema";
-import { consumeState, SCOPES } from "@/server/sources/google/oauth";
+import { scopeUrl } from "@/lib/log";
+import { consumeState, LOGIN_SCOPES, READ_SCOPES } from "@/server/sources/google/oauth";
 import { freshDb, USER } from "@/server/testing";
 import { GET } from "./route";
 
@@ -16,6 +17,12 @@ const env = {};
 const google = { DATA_SOURCE: "google", GOOGLE_CLIENT_ID: "cid", GOOGLE_CLIENT_SECRET: "csecret" };
 const start = (url = "http://192.168.1.10:3000/oauth/start") => GET(new NextRequest(url));
 const location = (res: Response) => new URL(res.headers.get("location")!);
+const at = (q: string) => start(`http://192.168.1.10:3000/oauth/start${q}`);
+const scopes = (u: URL) => u.searchParams.get("scope")?.split(" ");
+const grant = (scope: string[]) =>
+  (h.db as Db).insert(oauthTokens).values({ userId: USER, accessToken: "a", refreshToken: "r", expiresAt: 1, scope: scope.join(" "), updatedAt: 1 });
+const nutrition = scopeUrl("hydration-log");
+const mindfulness = scopeUrl("moods");
 
 beforeEach(async () => {
   h.db = await freshDb();
@@ -45,7 +52,8 @@ describe("GET /oauth/start", () => {
     expect(url.searchParams.get("access_type")).toBe("offline");
     expect(url.searchParams.get("prompt")).toBe("consent");
     expect(url.searchParams.get("client_id")).toBe("cid");
-    expect(url.searchParams.get("scope")).toMatch(/^openid email profile /);
+    // First connect: sign-in and the read scopes only, no write scope.
+    expect(scopes(url)).toEqual([...LOGIN_SCOPES, ...READ_SCOPES]);
     // No APP_URL: the redirect follows the host the request came in on.
     expect(url.searchParams.get("redirect_uri")).toBe("http://192.168.1.10:3000/oauth/callback");
     const state = url.searchParams.get("state");
@@ -62,14 +70,40 @@ describe("GET /oauth/start", () => {
 
   it("a returning user with a working grant only picks the account; ?switch=1 always asks for consent", async () => {
     h.cfg = parseConfig({ ...env, ...google });
-    await (h.db as Db).insert(oauthTokens).values({ userId: USER, accessToken: "a", refreshToken: "r", expiresAt: 1, scope: SCOPES.join(" "), updatedAt: 1 });
+    await grant(READ_SCOPES);
     expect(location(await start()).searchParams.get("prompt")).toBe("select_account");
     expect(location(await start("http://192.168.1.10:3000/oauth/start?switch=1")).searchParams.get("prompt")).toBe("consent");
   });
 
-  it("a grant missing a newer scope asks for consent again", async () => {
+  it("a grant missing a read scope asks for consent again", async () => {
     h.cfg = parseConfig({ ...env, ...google });
-    await (h.db as Db).insert(oauthTokens).values({ userId: USER, accessToken: "a", refreshToken: "r", expiresAt: 1, scope: SCOPES.slice(0, 3).join(" "), updatedAt: 1 });
+    await grant(READ_SCOPES.slice(0, 3));
     expect(location(await start()).searchParams.get("prompt")).toBe("consent");
+  });
+
+  it("?log=water adds only nutrition's write scope and forces consent", async () => {
+    h.cfg = parseConfig({ ...env, ...google });
+    await grant(READ_SCOPES);
+    const url = location(await at("?log=water"));
+    expect(scopes(url)).toEqual([...LOGIN_SCOPES, ...READ_SCOPES, nutrition]);
+    expect(url.searchParams.get("prompt")).toBe("consent");
+  });
+
+  it("held write scopes are asked for again, and a ?log already held keeps the account picker", async () => {
+    h.cfg = parseConfig({ ...env, ...google });
+    await grant([...READ_SCOPES, nutrition, mindfulness]);
+    for (const q of ["", "?switch=1", "?log=mood"]) expect(scopes(location(await at(q)))).toEqual([...LOGIN_SCOPES, ...READ_SCOPES, nutrition, mindfulness]);
+    expect(location(await at("?log=food")).searchParams.get("prompt")).toBe("select_account");
+    const weight = location(await at("?log=weight"));
+    expect(scopes(weight)).toEqual([...LOGIN_SCOPES, ...READ_SCOPES, nutrition, mindfulness, scopeUrl("weight")]);
+    expect(weight.searchParams.get("prompt")).toBe("consent");
+  });
+
+  it("an unknown ?log is ignored", async () => {
+    h.cfg = parseConfig({ ...env, ...google });
+    await grant(READ_SCOPES);
+    const url = location(await at("?log=sleep"));
+    expect(scopes(url)).toEqual([...LOGIN_SCOPES, ...READ_SCOPES]);
+    expect(url.searchParams.get("prompt")).toBe("select_account");
   });
 });

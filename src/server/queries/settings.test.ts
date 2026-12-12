@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { oauthTokens, syncState } from "../db/schema";
+import { READ_SCOPES } from "../sources/google/oauth";
 import { ctxFor, freshDb, USER } from "../testing";
 import { getSettings, getShellStatus, syncErrorText } from "./settings";
 
@@ -40,6 +41,14 @@ describe("sync errors", () => {
     expect(shell.sync.state).toBe("ok");
     expect(shell.importProgress).toBeUndefined();
     expect((await getSettings(ctx)).import).toBeNull();
+  });
+
+  it("asks for new permissions only when a read scope is missing, never for a write scope", async () => {
+    const { db, ctx } = await google();
+    await db.update(oauthTokens).set({ scope: READ_SCOPES.join(" ") });
+    expect((await getSettings(ctx)).source).toMatchObject({ status: "connected", needsPermissions: false });
+    await db.update(oauthTokens).set({ scope: READ_SCOPES.slice(1).join(" ") });
+    expect((await getSettings(ctx)).source).toMatchObject({ status: "connected", needsPermissions: true });
   });
 
   it("a Google Health account with no paired device is one problem: no_device, no import progress, no sync error", async () => {

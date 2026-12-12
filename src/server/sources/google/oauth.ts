@@ -10,6 +10,7 @@
 import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { decodeJwt } from "jose";
+import { LOG_TYPES, scopeUrl } from "@/lib/log";
 import { decryptKey, encryptKey } from "../../coach/crypto";
 import { getConfig } from "../../config";
 import type { Db } from "../../db";
@@ -24,11 +25,9 @@ const STATE_TTL_MS = 10 * 60_000;
 const EXPIRY_MARGIN_S = 60;
 export const FETCH_TIMEOUT_MS = 30_000;
 
-// Every read scope the API has, so one consent covers all data. Nutrition has no read-only scope:
-// `nutrition.writeonly` is the only one that lets dataPoints.list return food and hydration logs.
-// Writes (create, batchDelete) happen only for what the owner logs in Pulse (src/server/actions/log.ts).
-export const SCOPES = [
-  // Read: every screen and score. settings.readonly is what users.pairedDevices.list needs (the "no Fitbit device" check).
+// Every read scope the API has, so one consent covers all data. Food and hydration logs read with `nutrition.readonly`.
+export const READ_SCOPES = [
+  // settings.readonly is what users.pairedDevices.list needs (the "no Fitbit device" check).
   "activity_and_fitness.readonly",
   "health_metrics_and_measurements.readonly",
   "sleep.readonly",
@@ -37,14 +36,11 @@ export const SCOPES = [
   "nutrition.readonly",
   "profile.readonly",
   "settings.readonly",
-  // Write: Journal › Log. Moods, symptoms, menstrual periods and ovulation tests are write-only types at Google (no
-  // read exists for them), so Pulse keeps its own copy in logged_entries.
-  "nutrition.writeonly",
-  "health_metrics_and_measurements.writeonly",
-  "mindfulness.writeonly",
-  "logged_symptoms.writeonly",
-  "reproductive_health.writeonly",
 ].map((s) => `https://www.googleapis.com/auth/googlehealth.${s}`);
+
+// Journal › Log's write scopes (create, batchDelete). Not part of the default consent: /oauth/start asks for
+// each one the first time the user opens a log kind that needs it (src/app/oauth/start/route.ts).
+export const WRITE_SCOPES = [...new Set(LOG_TYPES.map(scopeUrl))];
 
 /** The ID token's verified email names the connected Google account in Settings (and detects a switch). */
 // `profile` adds the photo (`picture`) to the ID token, for the avatar.
@@ -143,13 +139,13 @@ export function consumeState(state: string | null, userId: number, now = Date.no
  * `consent` the first time and whenever the stored grant is unusable: only a consent screen returns a
  * refresh token. A returning owner with a working grant just picks the account.
  */
-export function authUrl(o: { clientId: string; redirectUri: string; state: string; prompt: "consent" | "select_account" }): string {
+export function authUrl(o: { clientId: string; redirectUri: string; state: string; prompt: "consent" | "select_account"; scopes: string[] }): string {
   const url = new URL(AUTH_URL);
   url.search = new URLSearchParams({
     client_id: o.clientId,
     redirect_uri: o.redirectUri,
     response_type: "code",
-    scope: [...LOGIN_SCOPES, ...SCOPES].join(" "),
+    scope: [...LOGIN_SCOPES, ...o.scopes].join(" "),
     // offline + consent is what returns a refresh token. Without prompt=consent, a second grant to
     // the same client (localhost, then production) returns an access token only.
     access_type: "offline",
@@ -196,15 +192,24 @@ export async function hasGrant(db: Db, userId: number): Promise<boolean> {
   return !!row && row.revokedAt === null && openToken(row.refreshToken) !== null;
 }
 
+async function grantedScopes(db: Db, userId: number): Promise<Set<string> | null> {
+  const [row] = await db.select({ scope: oauthTokens.scope }).from(oauthTokens).where(eq(oauthTokens.userId, userId));
+  return row ? new Set(row.scope.split(/\s+/)) : null;
+}
+
 /**
- * The scopes in SCOPES the stored grant lacks (empty with no grant: that is "not connected", not "missing").
+ * The read scopes the stored grant lacks (empty with no grant: that is "not connected", not "missing").
  * A grant made before a scope was added keeps working for the rest; only a new consent adds it.
  */
 export async function missingScopes(db: Db, userId: number): Promise<string[]> {
-  const [row] = await db.select({ scope: oauthTokens.scope }).from(oauthTokens).where(eq(oauthTokens.userId, userId));
-  if (!row) return [];
-  const granted = new Set(row.scope.split(/\s+/));
-  return SCOPES.filter((s) => !granted.has(s));
+  const granted = await grantedScopes(db, userId);
+  return granted ? READ_SCOPES.filter((s) => !granted.has(s)) : [];
+}
+
+/** The write scopes the stored grant holds (empty with no grant): every reconsent asks for them again. */
+export async function heldWriteScopes(db: Db, userId: number): Promise<string[]> {
+  const granted = await grantedScopes(db, userId);
+  return granted ? WRITE_SCOPES.filter((s) => granted.has(s)) : [];
 }
 
 /**
@@ -272,7 +277,7 @@ export async function exchangeCode(
     accessToken: sealToken(r.accessToken),
     refreshToken: sealToken(r.refreshToken),
     expiresAt: t + r.expiresIn,
-    scope: r.scope ?? SCOPES.join(" "),
+    scope: r.scope ?? READ_SCOPES.join(" "),
     revokedAt: null,
     updatedAt: t,
     ...who,

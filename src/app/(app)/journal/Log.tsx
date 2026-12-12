@@ -318,7 +318,7 @@ export function Log({ vm }: LogProps) {
                 : `Pulse needs new permissions to save ${KIND_LABEL[shown].toLowerCase()} to Google Health. Reconnect Google and allow them; nothing you have synced is lost.`}
             </p>
             <Button asChild size="sheet">
-              <a href="/oauth/start">
+              <a href={`/oauth/start?log=${shown}`}>
                 {access === "not_connected" ? "Connect Google" : "Reconnect Google"}
               </a>
             </Button>

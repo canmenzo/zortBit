@@ -4,7 +4,7 @@ import type { Db } from "../../db";
 import { oauthTokens } from "../../db/schema";
 import { decryptKey, encryptKey } from "../../coach/crypto";
 import { addUser, freshDb, USER } from "../../testing";
-import { authUrl, consumeState, createState, exchangeCode, getAccessToken, GoogleError, hasGrant, LOGIN_SCOPES, missingScopes, revokeGrant, SCOPES } from "./oauth";
+import { authUrl, consumeState, createState, exchangeCode, getAccessToken, GoogleError, hasGrant, heldWriteScopes, LOGIN_SCOPES, missingScopes, READ_SCOPES, revokeGrant, WRITE_SCOPES } from "./oauth";
 
 // No secret by default (dev, tests): tokens are stored as is. "tokens at rest" sets one.
 const h = vi.hoisted((): { secret: string | null } => ({ secret: null }));
@@ -44,22 +44,24 @@ const expectGoogleError = async (p: Promise<unknown>, code: string) => {
 };
 
 describe("authUrl", () => {
-  it("asks for offline access, the given prompt, sign-in and every Health scope", () => {
-    const u = new URL(authUrl({ clientId: "cid", redirectUri: "https://p.example/oauth/callback", state: "st", prompt: "consent" }));
+  it("asks for offline access, the given prompt, sign-in and the given Health scopes", () => {
+    const u = new URL(authUrl({ clientId: "cid", redirectUri: "https://p.example/oauth/callback", state: "st", prompt: "consent", scopes: READ_SCOPES }));
     expect(`${u.origin}${u.pathname}`).toBe("https://accounts.google.com/o/oauth2/v2/auth");
     expect(Object.fromEntries(u.searchParams)).toEqual({
       client_id: "cid",
       redirect_uri: "https://p.example/oauth/callback",
       response_type: "code",
-      scope: [...LOGIN_SCOPES, ...SCOPES].join(" "),
+      scope: [...LOGIN_SCOPES, ...READ_SCOPES].join(" "),
       access_type: "offline",
       prompt: "consent",
       state: "st",
     });
     expect(LOGIN_SCOPES).toEqual(["openid", "email", "profile"]);
-    expect(SCOPES).toHaveLength(13);
     // The Google Health scopes Pulse uses: the read scopes behind every screen, and the write scopes Journal › Log needs.
-    for (const s of SCOPES) expect(s).toMatch(/^https:\/\/www\.googleapis\.com\/auth\/googlehealth\.\w+\.(readonly|writeonly)$/);
+    expect(READ_SCOPES).toHaveLength(8);
+    expect(WRITE_SCOPES).toHaveLength(5);
+    for (const s of READ_SCOPES) expect(s).toMatch(/^https:\/\/www\.googleapis\.com\/auth\/googlehealth\.\w+\.readonly$/);
+    for (const s of WRITE_SCOPES) expect(s).toMatch(/^https:\/\/www\.googleapis\.com\/auth\/googlehealth\.\w+\.writeonly$/);
   });
 });
 
@@ -132,7 +134,7 @@ describe("exchangeCode", () => {
   it("reconnecting replaces the grant and clears a revocation", async () => {
     await seed({ revokedAt: T - 10 });
     await exchange(tokenStub(grant()));
-    expect(await row()).toMatchObject({ accessToken: "at-1", refreshToken: "rt-1", revokedAt: null, scope: SCOPES.join(" ") });
+    expect(await row()).toMatchObject({ accessToken: "at-1", refreshToken: "rt-1", revokedAt: null, scope: READ_SCOPES.join(" ") });
     expect(await db.select().from(oauthTokens)).toHaveLength(1);
   });
 
@@ -273,13 +275,24 @@ describe("getAccessToken", () => {
 });
 
 describe("missingScopes", () => {
-  it("lists the scopes an older grant lacks, nothing for a full grant or no grant", async () => {
+  it("lists the read scopes a grant lacks, nothing for a read-only grant or no grant", async () => {
     expect(await missingScopes(db, USER)).toEqual([]);
-    const old = SCOPES.filter((s) => !s.endsWith(".writeonly") || s.includes(".nutrition."));
-    await seed({ scope: ["openid", ...old].join(" ") });
-    expect(await missingScopes(db, USER)).toEqual(SCOPES.filter((s) => s.endsWith(".writeonly") && !s.includes(".nutrition.")));
-    await db.update(oauthTokens).set({ scope: SCOPES.join(" ") });
+    await seed({ scope: ["openid", ...READ_SCOPES.slice(1)].join(" ") });
+    expect(await missingScopes(db, USER)).toEqual(READ_SCOPES.slice(0, 1));
+    // Write scopes are asked for on demand, so a grant without them misses nothing.
+    await db.update(oauthTokens).set({ scope: READ_SCOPES.join(" ") });
     expect(await missingScopes(db, USER)).toEqual([]);
+  });
+});
+
+describe("heldWriteScopes", () => {
+  it("lists the write scopes the grant holds: none with no row or a read-only grant", async () => {
+    expect(await heldWriteScopes(db, USER)).toEqual([]);
+    await seed({ scope: ["openid", ...READ_SCOPES].join(" ") });
+    expect(await heldWriteScopes(db, USER)).toEqual([]);
+    const two = WRITE_SCOPES.slice(1, 3);
+    await db.update(oauthTokens).set({ scope: [...READ_SCOPES, ...two].join(" ") });
+    expect(await heldWriteScopes(db, USER)).toEqual(two);
   });
 });
 

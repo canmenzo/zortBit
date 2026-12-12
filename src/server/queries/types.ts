@@ -512,7 +512,7 @@ export type SettingsVM = {
   source: {
     label: "Demo data" | "Google Health";
     status: "demo" | "not_connected" | "not_linked" | "no_device" | "connected" | "revoked";
-    /** The grant predates scopes Pulse now asks for (logging to Google, 2026-10): Settings offers a reconnect. */
+    /** The grant lacks a read scope Pulse asks for (write scopes are asked for from Journal › Log): Settings offers a reconnect. */
     needsPermissions?: boolean;
   };
   import: { done: number; total: number } | null;

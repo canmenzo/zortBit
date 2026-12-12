@@ -27,7 +27,7 @@ describe("LogConfirm", () => {
     rerender(<LogConfirm name="log_water" part={{ ...asking, state: "output-denied" }} />)
     expect(screen.getByText("Not logged: Water · 500 ml")).toBeInTheDocument()
     rerender(<LogConfirm name="log_water" part={{ ...asking, state: "output-available", output: { logged: false, error: "reconnect" } }} />)
-    expect(screen.getByText(/reconnect Google in Settings/)).toBeInTheDocument()
+    expect(screen.getByText(/allow logging it in Journal › Log/)).toBeInTheDocument()
   })
 })
 

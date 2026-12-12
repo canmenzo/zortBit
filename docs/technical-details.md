@@ -34,8 +34,10 @@ compose` reads it automatically, and `scripts/deploy.sh` loads it on every deplo
 - Pulse accounts are separate (email or username and a password); Google is only the data source.
 - The OAuth redirect is `<origin>/oauth/callback`, where the origin is `APP_URL` if set, else the address the
   request came in on. Google accepts plain `http` only for localhost, never a raw IP.
-- The scopes Pulse asks for are `openid`, `userinfo.email`, `userinfo.profile` and the Google Health scopes in
-  `SCOPES` in `src/server/sources/google/oauth.ts`.
+- Connecting asks for `openid`, `userinfo.email`, `userinfo.profile` and the read scopes in `READ_SCOPES` in
+  `src/server/sources/google/oauth.ts`. A write scope (`WRITE_SCOPES`) is asked for the first time the user opens
+  the matching Journal › Log kind (`/oauth/start?log=<kind>`), and every later consent asks again for the write
+  scopes already held. To drop write access, Disconnect and then Connect again.
 - In Testing, only listed test users can connect, and Google expires grants every 7 days. In production anyone can
   connect; until the app is verified, Google shows an "unverified app" warning first.
 - Each Google account must have a Google Health profile (the Fitbit Air paired in the Google Health app). Otherwise
