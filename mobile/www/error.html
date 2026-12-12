@@ -37,7 +37,7 @@
     if (webview) detail.textContent = "This phone’s Android System WebView is too old to open your server safely. Update it from the Play Store, then try again.";
     else if (current) {
       const { host, hostname } = new URL(current);
-      const tailscale = hostname.endsWith(".ts.net") ? " Is Tailscale connected?" : "";
+      const tailscale = hostname.endsWith(".ts.net") ? " Is Tailscale connected, with Use Tailscale DNS on?" : "";
       detail.textContent = `${host} didn’t answer. Check your connection, or whether the server is up.${tailscale}`;
     }
   });

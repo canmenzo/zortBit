@@ -52,12 +52,13 @@
   }
 
   // Any HTTP answer counts, including a sign-in redirect from an access proxy in front of Pulse.
-  async function reachable(url) {
+  // Null when the server answered, else the system's reason (host not found, timed out, a TLS error).
+  async function failure(url) {
     try {
       await Capacitor.Plugins.CapacitorHttp.get({ url, connectTimeout: 8000, readTimeout: 8000 });
-      return true;
-    } catch {
-      return false;
+      return null;
+    } catch (reason) {
+      return reason?.message || "No answer.";
     }
   }
 
@@ -89,12 +90,12 @@
     input.value = result.value;
     connect.disabled = true;
     connect.textContent = "Checking…";
-    const ok = await reachable(result.value);
+    const reason = await failure(result.value);
     connect.disabled = false;
     connect.textContent = "Connect";
-    if (!ok) {
-      const tailscale = new URL(result.value).hostname.endsWith(".ts.net") ? " Is Tailscale connected?" : "";
-      error.textContent = `Couldn’t reach that server. Check the address and your connection.${tailscale}`;
+    if (reason !== null) {
+      const tailscale = new URL(result.value).hostname.endsWith(".ts.net") ? " Is Tailscale connected, with Use Tailscale DNS on?" : "";
+      error.textContent = `Couldn’t reach that server. Check the address and your connection.${tailscale} (${reason})`;
       return;
     }
     server.set({ url: result.value });
