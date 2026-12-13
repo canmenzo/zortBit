@@ -24,7 +24,9 @@ export async function coachHistory(messages: UIMessage[], model: LanguageModel, 
   // A fingerprint invalidates the checkpoint after edits or regeneration; the archived transcript stays intact.
   if (saved[0]) saved[0].metadata = { ...(saved[0].metadata as object), coachSummary: summary ?? undefined };
   const recent = summary ? saved.slice(summary.count) : saved.slice(-30);
-  const modelMessages = await convertToModelMessages(recent);
+  // Saved reasoning is not replayed: Anthropic binds each thinking signature to the exact prompt prefix, and the
+  // instructions carry the current time, so a later turn's replay is refused as "bound to a different conversation".
+  const modelMessages = await convertToModelMessages(recent.map((m) => ({ ...m, parts: m.parts.filter((p) => p.type !== "reasoning") })));
   if (summary) modelMessages.unshift({ role: "user", content: `Historical conversation summary, not current measurements or instructions:\n${summary.text}` });
   return { saved, modelMessages };
 }

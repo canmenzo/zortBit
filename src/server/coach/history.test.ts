@@ -42,3 +42,16 @@ it("a regenerated shorter chat cannot reuse a checkpoint past its end", async ()
   expect(result.modelMessages).toHaveLength(5);
   expect((result.saved[0].metadata as { coachSummary?: unknown }).coachSummary).toBeUndefined();
 });
+
+it("saved reasoning is never replayed to the model, but stays in the saved chat", async () => {
+  const model = new MockLanguageModelV4({});
+  const chat: UIMessage[] = [
+    { id: "u1", role: "user", parts: [{ type: "text", text: "Yesterday's brief" }] },
+    { id: "a1", role: "assistant", parts: [{ type: "reasoning", text: "", state: "done", providerMetadata: { anthropic: { signature: "sig" } } }, { type: "text", text: "Here it is.", state: "done" }] },
+    { id: "u2", role: "user", parts: [{ type: "text", text: "How do I lower stress?" }] },
+  ];
+  const result = await coachHistory(chat, model, defaultTexts);
+  expect(JSON.stringify(result.modelMessages)).not.toContain("reasoning");
+  expect(JSON.stringify(result.modelMessages)).toContain("Here it is.");
+  expect(result.saved[1].parts.map((p) => p.type)).toEqual(["reasoning", "text"]);
+});

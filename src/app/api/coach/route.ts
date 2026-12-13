@@ -2,7 +2,7 @@
 // requests per minute, then the chat itself, loaded and saved by id **and** the user. Never logs message content,
 // tool output, keys or provider bodies. Log tools wait for the user: a turn ends at their confirmation card, and the
 // answer comes back as a request with `approvals` (ids and yes/no only), checked against the saved chat.
-import { createUIMessageStreamResponse, isStepCount, streamText, toUIMessageStream, validateUIMessages, type UIMessage } from "ai";
+import { APICallError, createUIMessageStreamResponse, isStepCount, streamText, toUIMessageStream, validateUIMessages, type UIMessage } from "ai";
 import { z } from "zod";
 import { requestUser } from "@/server/auth";
 import { answerApprovals, settlePending } from "@/server/coach/approvals";
@@ -112,7 +112,7 @@ export async function POST(req: Request) {
       },
       onError: (e) => {
         // Status and name only: provider errors can echo the request.
-        console.warn(`[coach] ${m.provider} failed: ${e instanceof Error ? e.name : "error"}`);
+        console.warn(`[coach] ${m.provider} failed: ${e instanceof Error ? e.name : "error"}${APICallError.isInstance(e) ? ` ${e.statusCode ?? ""}` : ""}`);
         return "provider";
       },
     }),
