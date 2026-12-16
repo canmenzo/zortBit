@@ -51,6 +51,11 @@ struct WidgetBody: View {
         case (.planner, .systemMedium): PlannerMedium(m: m)
         case (.recovery, .systemMedium): RecoveryMedium(m: m)
         case (.today, .systemLarge): TodayLarge(m: m)
+        case (.recovery, .accessoryCircular), (.strain, .accessoryCircular), (.energy, .accessoryCircular): LockCircular(kind: kind, m: m)
+        case (.today, .accessoryRectangular): TodayRectangular(m: m)
+        case (.planner, .accessoryRectangular): PlannerRectangular(m: m)
+        case (.pulseAge, .accessoryRectangular): PulseAgeRectangular(m: m)
+        case (_, .accessoryInline): InlineView(kind: kind, m: m)
         default: Text("\(kind.rawValue) · \(snapshot.link.rawValue)")
         }
     }

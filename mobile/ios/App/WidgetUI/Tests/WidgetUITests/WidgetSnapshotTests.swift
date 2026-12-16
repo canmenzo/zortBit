@@ -29,3 +29,33 @@ final class WidgetMediumLargeSnapshotTests: XCTestCase {
         XCTAssertEqual(Model(Samples.Snapshots.signedOut).url(.recovery), DeepLink.url("/"))
     }
 }
+
+@MainActor
+final class LockSnapshotTests: XCTestCase {
+    private let backdrop = LinearGradient(colors: [Color(hex: 0x2B3B45), Color(hex: 0x1A252C), Color(hex: 0x101518)], startPoint: .topLeading, endPoint: .bottomTrailing)
+
+    func testLock() {
+        renderSheet(.accessoryCircular, kinds: [.recovery, .strain, .energy], name: "B5-circular", backdrop: backdrop)
+        renderSheet(.accessoryRectangular, kinds: [.today, .planner, .pulseAge], name: "B5-rectangular", backdrop: backdrop)
+        renderSheet(.accessoryInline, kinds: [.today, .planner], name: "B5-inline", backdrop: backdrop)
+    }
+
+    func testInlineStrings() {
+        let expected: [String: (today: String, planner: String)] = [
+            "normal": ("Recovery 72% · Strain 9.4", "Yatış 23:15"),
+            "awaiting": ("Recovery -- · Strain 0.8", "Yatış --"),
+            "calibrating": ("Recovery -- · Strain 6.2", "Yatış 23:15"),
+            "stale": ("Recovery 72% · Strain 9.4", "Yatış 23:15"),
+            "unreachable": ("Recovery 72% · Strain 9.4", "Yatış 23:15"),
+            "signedOut": ("Oturum açılmamış", "Oturum açılmamış"),
+        ]
+        for (name, snap) in states {
+            let m = Model(snap)
+            XCTAssertEqual(Inline.text(.today, m), expected[name]?.today, name)
+            XCTAssertEqual(Inline.text(.planner, m), expected[name]?.planner, name)
+        }
+        let empty = Model(Samples.Snapshots.unreachableNoCache)
+        XCTAssertEqual(Inline.text(.today, empty), "Recovery -- · Strain --")
+        XCTAssertEqual(Inline.text(.planner, empty), "Yatış --")
+    }
+}
