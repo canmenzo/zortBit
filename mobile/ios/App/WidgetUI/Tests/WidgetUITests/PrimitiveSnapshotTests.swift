@@ -42,8 +42,8 @@ final class PrimitiveSnapshotTests: XCTestCase {
             row("meter") { f in AnyView(LockMeter(fraction: f, notch: 0.56)) },
             AnyView(HStack(spacing: 16) {
                 Mark()
-                StatusLine(icon: Image(systemName: "arrow.triangle.2.circlepath"), text: "Dün gecenin uykusu bekleniyor")
-                StatusLine(icon: Image(systemName: "exclamationmark.triangle"), text: "Sunucuya ulaşılamadı", tint: Palette.warning, bold: true)
+                StatusLine(status: Status(icon: .reason(.awaiting_sleep_sync), text: "Dün gecenin uykusu bekleniyor"))
+                StatusLine(status: Status(icon: .warning, text: "Sunucuya ulaşılamadı", tint: Palette.warning))
             }),
         ]
         let sheet = VStack(alignment: .leading, spacing: 14) {

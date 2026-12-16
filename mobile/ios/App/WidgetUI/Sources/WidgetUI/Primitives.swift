@@ -250,17 +250,14 @@ struct Mark: View {
 
 /// One status line: an icon and a short sentence.
 struct StatusLine: View {
-    let icon: Image
-    let text: String
-    var tint: Color = Palette.secondary
-    var bold = false
+    let status: Status
 
     var body: some View {
         HStack(spacing: 6) {
-            icon.resizable().scaledToFit().frame(width: 14, height: 14)
-            Text(text).font(Typo.text(12, bold ? .semibold : .medium)).lineLimit(1).minimumScaleFactor(0.8)
+            status.icon.view.frame(width: 14, height: 14)
+            Text(status.text).font(Typo.text(12, .medium)).lineLimit(1).minimumScaleFactor(0.75)
         }
-        .foregroundStyle(tint)
+        .foregroundStyle(status.tint)
     }
 }
 
