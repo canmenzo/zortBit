@@ -1,5 +1,7 @@
 // The widget payload agrees with Home, Recovery, Healthspan and the shell status it is built from, keeps the example's
 // shape, and on an empty account is every metric null with a reason code.
+import fs from "node:fs";
+import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { REASON_CODES } from "@/lib/reasons";
 import type { Db } from "../db";
@@ -94,5 +96,12 @@ describe("getWidgetSummary on an account with no data", () => {
     expect(w.recoveryWeek.map((d) => d.value)).toEqual(Array(7).fill(null));
     expect(REASON_CODES).toContain(w.dialsReason?.reason);
     expect(JSON.parse(JSON.stringify(w))).toEqual(w);
+  });
+});
+
+describe("widget.example.json", () => {
+  it("is byte for byte the fixture the Swift model decodes", () => {
+    const read = (...p: string[]) => fs.readFileSync(path.join(import.meta.dirname, ...p), "utf8");
+    expect(read("../../../mobile/ios/App/WidgetUI/Tests/WidgetModelTests/Fixtures/summary.json")).toBe(read("widget.example.json"));
   });
 });
