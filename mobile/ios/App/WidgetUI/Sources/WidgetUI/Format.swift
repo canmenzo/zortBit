@@ -50,7 +50,7 @@ enum Fmt {
         return out(f.string(from: date))
     }
 
-    /// "Sal 15 Ara" for a YYYY-MM-DD day.
+    /// "Tue, Dec 15" for a YYYY-MM-DD day.
     static func day(_ day: String?) -> String {
         guard let day else { return out(dash) }
         let parse = DateFormatter()
@@ -59,9 +59,9 @@ enum Fmt {
         parse.dateFormat = "yyyy-MM-dd"
         guard let date = parse.date(from: day) else { return out(dash) }
         let f = DateFormatter()
-        f.locale = Locale(identifier: "tr_TR")
+        f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = TimeZone(identifier: "UTC")
-        f.dateFormat = "EEE d MMM"
+        f.dateFormat = "EEE, MMM d"
         return out(f.string(from: date))
     }
 }

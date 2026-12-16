@@ -208,7 +208,7 @@ Lock Screen widgets have no status line: they show "--" and keep their shape.
 
 - `mobile/ios/App/WidgetUI` has two products. `WidgetModel` holds the payload types, `WidgetSnapshot`, `DeepLink`
   and sample summaries. `WidgetUI` holds every view behind `WidgetRootView(kind:snapshot:)`; all widget copy is in
-  `Sources/WidgetUI/Copy.swift` (Turkish, as designed).
+  `Sources/WidgetUI/Copy.swift` (English, like the app).
 - `mobile/ios/App/WidgetData` loads, classifies and caches the summary, and plans the timeline.
 - `mobile/ios/App/ZortBitWidgets/ZortBitWidgets.swift` is the extension target's only file: one `StaticConfiguration`
   per kind, each rendering `WidgetRootView` from `SummaryLoader` and `TimelinePlan`.

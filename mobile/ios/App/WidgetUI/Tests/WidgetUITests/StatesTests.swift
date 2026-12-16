@@ -22,11 +22,11 @@ final class StatesTests: XCTestCase {
             XCTAssertNotNil(Copy.reasonShort(code, nightsLeft: 2), code.rawValue)
         }
         XCTAssertNil(Copy.reason(.no_data, nightsLeft: nil), "no_data has no status line")
-        XCTAssertEqual(Copy.reason(.calibrating, nightsLeft: 3), "Kalibrasyon: 3 gece kaldı")
+        XCTAssertEqual(Copy.reason(.calibrating, nightsLeft: 3), "Calibrating: 3 nights left")
 
         let ok = Model(Samples.Snapshots.normal)
         XCTAssertNil(ok.status())
-        XCTAssertEqual(ok.synced, "Eşitlendi 14:35")
+        XCTAssertEqual(ok.synced, "Synced 14:35")
         for snap in [Samples.Snapshots.stale, Samples.Snapshots.unreachable, Samples.Snapshots.unreachableNoCache, Samples.Snapshots.signedOut] {
             let status = Model(snap).status()
             XCTAssertNotNil(status, snap.link.rawValue)
@@ -56,7 +56,7 @@ final class StatesTests: XCTestCase {
     }
 
     func testAllNullMetricsRenderNoDigitsBeyondTheSyncTime() {
-        let allowed: Set<String> = ["14:35", "Sal 15 Ara"]
+        let allowed: Set<String> = ["14:35", "Tue, Dec 15"]
         for (widget, strings) in formatted(Samples.Snapshots.empty) {
             for s in strings where s.rangeOfCharacter(from: .decimalDigits) != nil {
                 XCTAssertTrue(allowed.contains(s), "\(widget) printed \(s)")

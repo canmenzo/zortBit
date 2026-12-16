@@ -7,42 +7,42 @@ public enum Copy {
         case .recovery: "Recovery"
         case .strain: "Strain"
         case .energy: "Energy Bank"
-        case .sleep: "Uyku"
-        case .stress: "Stres"
-        case .planner: "Uyku planı"
-        case .today: "Günün özeti"
+        case .sleep: "Sleep"
+        case .stress: "Stress"
+        case .planner: "Sleep Planner"
+        case .today: "Today"
         case .pulseAge: "Pulse Age"
         }
     }
 
     static func kindBlurb(_ kind: WidgetKind) -> String {
         switch kind {
-        case .recovery: "Bugünkü Recovery, HRV ve dinlenik nabız."
-        case .strain: "Günün Strain değeri ve hedefi."
-        case .energy: "Energy Bank seviyesi ve günün eğrisi."
-        case .sleep: "Dün geceki uyku ve bu geceki yatış saati."
-        case .stress: "Anlık stres seviyesi."
-        case .planner: "Bu gece için önerilen yatış saati."
-        case .today: "Sleep, Recovery ve Strain bir arada."
-        case .pulseAge: "Pulse Age ve gerçek yaşınla farkı."
+        case .recovery: "Today's Recovery, HRV and resting heart rate."
+        case .strain: "Today's Strain and your target."
+        case .energy: "Energy Bank level and today's curve."
+        case .sleep: "Last night's sleep and tonight's bedtime."
+        case .stress: "Your current stress level."
+        case .planner: "Suggested bedtime for tonight."
+        case .today: "Sleep, Recovery and Strain together."
+        case .pulseAge: "Pulse Age and how it compares to your age."
         }
     }
 
     /// A missing metric's status line. `no_data` has none.
     static func reason(_ code: ReasonCode, nightsLeft: Int?) -> String? {
         switch code {
-        case .awaiting_sleep_sync: "Dün gecenin uykusu bekleniyor"
-        case .calibrating: nightsLeft.map { "Kalibrasyon: \($0) gece kaldı" } ?? "Kalibrasyon"
-        case .no_hrv_last_night: "Dün gece HRV yok"
-        case .insufficient_hr_data: "Yeterli nabız verisi yok"
-        case .band_not_worn: "Bant takılı değil"
+        case .awaiting_sleep_sync: "Waiting for last night's sleep"
+        case .calibrating: nightsLeft.map { "Calibrating: \($0) \($0 == 1 ? "night" : "nights") left" } ?? "Calibrating"
+        case .no_hrv_last_night: "No HRV last night"
+        case .insufficient_hr_data: "Not enough heart rate data"
+        case .band_not_worn: "Band not worn"
         case .no_data: nil
         }
     }
 
     /// The same line where a small widget has room for only a few words.
     static func reasonShort(_ code: ReasonCode, nightsLeft: Int?) -> String? {
-        code == .awaiting_sleep_sync ? "Uyku bekleniyor" : reason(code, nightsLeft: nightsLeft)
+        code == .awaiting_sleep_sync ? "Waiting for sleep" : reason(code, nightsLeft: nightsLeft)
     }
 
     /// "72%", but a missing value stays "--" with no unit.
@@ -52,17 +52,17 @@ public enum Copy {
     static func link(_ state: LinkState) -> String? {
         switch state {
         case .ok: nil
-        case .stale: "Veri eski"
-        case .unreachable: "Sunucuya ulaşılamadı"
-        case .signedOut: "Oturum açılmamış"
+        case .stale: "Data is out of date"
+        case .unreachable: "Can't reach the server"
+        case .signedOut: "Not signed in"
         }
     }
 
-    static let tapToConnect = "Bağlanmak için dokun"
-    static let authRevoked = "Google bağlantısı koptu"
-    static let provisional = "geçici"
-    static func synced(_ time: String) -> String { "Eşitlendi \(time)" }
-    static func lastData(_ time: String) -> String { "Son veri \(time)" }
+    static let tapToConnect = "Tap to connect"
+    static let authRevoked = "Google disconnected"
+    static let provisional = "provisional"
+    static func synced(_ time: String) -> String { "Synced \(time)" }
+    static func lastData(_ time: String) -> String { "Last data \(time)" }
 
     enum Label {
         static let recovery = "RECOVERY"
@@ -73,7 +73,7 @@ public enum Copy {
         static let planner = "SLEEP PLANNER"
         static let monitor = "HEALTH MONITOR"
         static let pulseAge = "PULSE AGE"
-        static let week = "SON 7 GÜN"
+        static let week = "LAST 7 DAYS"
     }
 
     enum Metric {
@@ -87,41 +87,41 @@ public enum Copy {
     /// Recovery band sentence for the medium widget.
     static func band(_ recovery: Double?) -> String? {
         guard let recovery else { return nil }
-        if recovery >= 67 { return "Hazırsın" }
-        if recovery >= 34 { return "Dengeli gün" }
-        return "Toparlanma zamanı"
+        if recovery >= 67 { return "Ready to go" }
+        if recovery >= 34 { return "Steady day" }
+        return "Time to recover"
     }
 
     static func stressLevel(_ level: String?) -> String {
         switch level {
-        case "low": "Düşük"
-        case "medium": "Orta"
-        case "high": "Yüksek"
+        case "low": "Low"
+        case "medium": "Medium"
+        case "high": "High"
         default: "--"
         }
     }
 
-    static func strainTarget(high: String, left: String) -> String { "Hedef \(high) · \(left) kaldı" }
-    static func strainTargetOnly(_ high: String) -> String { "Hedef \(high)" }
-    static let strainInRange = "Hedefte"
-    static func strainOver(high: String) -> String { "Hedef \(high) · aşıldı" }
+    static func strainTarget(high: String, left: String) -> String { "Target \(high) · \(left) left" }
+    static func strainTargetOnly(_ high: String) -> String { "Target \(high)" }
+    static let strainInRange = "On target"
+    static func strainOver(high: String) -> String { "Target \(high) · over" }
 
-    static func energyStart(_ percent: String, _ time: String) -> String { "Başlangıç \(pct(percent)) · \(time)" }
-    static let charged = "Dolan"
-    static let drained = "Harcanan"
+    static func energyStart(_ percent: String, _ time: String) -> String { "Started \(pct(percent)) · \(time)" }
+    static let charged = "Charged"
+    static let drained = "Drained"
 
-    static func sleepPerformance(_ percent: String) -> String { "Performans \(pct(percent))" }
-    static func bedtimeTonight(_ time: String) -> String { "Bu gece yatış \(time)" }
+    static func sleepPerformance(_ percent: String) -> String { "Performance \(pct(percent))" }
+    static func bedtimeTonight(_ time: String) -> String { "Bedtime tonight \(time)" }
 
-    static func stressUpdated(_ time: String) -> String { "Son güncelleme \(time)" }
-    static let stressDayAverage = "Gün ortalaması"
+    static func stressUpdated(_ time: String) -> String { "Updated \(time)" }
+    static let stressDayAverage = "Day average"
 
-    static let suggestedBedtime = "Önerilen yatış"
-    static let usualWake = "Olağan uyanış"
-    static let sleepNeed = "Uyku ihtiyacı"
-    static let bedtime = "Yatış"
-    static let wake = "Kalkış"
-    static func need(_ hm: String) -> String { "ihtiyaç \(hm)" }
+    static let suggestedBedtime = "Suggested bedtime"
+    static let usualWake = "Usual wake"
+    static let sleepNeed = "Sleep need"
+    static let bedtime = "Bedtime"
+    static let wake = "Wake"
+    static func need(_ hm: String) -> String { "need \(hm)" }
     static func plan(_ key: String?) -> String {
         switch key {
         case "peak": "Peak"
@@ -131,16 +131,16 @@ public enum Copy {
         }
     }
 
-    static let monitorInRange = "Aralık içinde"
-    static func monitorOut(_ flagged: Int) -> String { "\(flagged) aralık dışı" }
-    static func monitorCount(_ inRange: String, _ total: String) -> String { "\(inRange)/\(total) ölçüm" }
+    static let monitorInRange = "In range"
+    static func monitorOut(_ flagged: Int) -> String { "\(flagged) out of range" }
+    static func monitorCount(_ inRange: String, _ total: String) -> String { "\(inRange)/\(total) metrics" }
 
-    static func lockPlannerWake(_ wake: String, _ sleep: String) -> String { "Uyanış \(wake) · \(sleep) uyku" }
-    static func inlinePlanner(_ time: String) -> String { "Yatış \(time)" }
+    static func lockPlannerWake(_ wake: String, _ sleep: String) -> String { "Wake \(wake) · \(sleep) sleep" }
+    static func inlinePlanner(_ time: String) -> String { "Bedtime \(time)" }
     static func inlineToday(recovery: String, strain: String) -> String { "Recovery \(pct(recovery)) · Strain \(strain)" }
 
     static func pulseAgeDelta(_ years: Double?) -> String {
         guard let years else { return "--" }
-        return "gerçek yaşından \(Fmt.one(abs(years))) \(years <= 0 ? "genç" : "yaşlı")"
+        return "\(Fmt.one(abs(years))) years \(years <= 0 ? "younger" : "older")"
     }
 }

@@ -8,10 +8,10 @@ extension View {
     func faded(_ m: Model) -> some View { opacity(m.dimmed ? 0.5 : 1) }
 }
 
-/// A caps label that gains "· GEÇİCİ" while its metric is provisional.
+/// A caps label that gains "· PROVISIONAL" while its metric is provisional.
 func label<T>(_ base: String, _ metric: WidgetModel.Metric<T>?) -> String {
     guard provisional(metric) else { return base }
-    return "\(base) · \(Copy.provisional.uppercased(with: Locale(identifier: "tr_TR")))"
+    return "\(base) · \(Copy.provisional.uppercased())"
 }
 
 /// A value is on screen and still provisional.
@@ -19,7 +19,7 @@ func provisional<T>(_ metric: WidgetModel.Metric<T>?) -> Bool {
     metric?.value != nil && metric?.provisional == true
 }
 
-/// Label inside a ring: the metric name, with "GEÇİCİ" on its own line while provisional.
+/// Label inside a ring: the metric name, with "PROVISIONAL" on its own line while provisional.
 struct RingLabel: View {
     let base: String
     let provisional: Bool
@@ -28,7 +28,7 @@ struct RingLabel: View {
         VStack(spacing: 1) {
             Caps(text: base, size: 10, color: Palette.secondary)
             if provisional {
-                Caps(text: Copy.provisional.uppercased(with: Locale(identifier: "tr_TR")), size: 9, color: Palette.muted)
+                Caps(text: Copy.provisional.uppercased(), size: 9, color: Palette.muted)
             }
         }
     }
@@ -146,18 +146,18 @@ struct EnergySmall: View {
     }
 }
 
-/// "Dolan +4   Harcanan −28".
+/// "Charged +4   Drained −28".
 struct EnergyDeltas: View {
     let energy: WidgetSummary.Energy?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(Copy.charged).fixedSize()
                 NumberText(text: Fmt.signed(energy?.charged), size: 14, color: Palette.optimal)
             }
-            Spacer(minLength: 6)
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Spacer(minLength: 4)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(Copy.drained).fixedSize()
                 NumberText(text: Fmt.signed(energy?.drained), size: 14, color: Palette.warning)
             }
@@ -206,7 +206,7 @@ struct StressSmall: View {
                 StressGauge(value: st?.value?.value, size: 92)
                 VStack(spacing: 4) {
                     NumberText(text: Fmt.one(st?.value?.value), size: 30)
-                    Caps(text: Copy.stressLevel(st?.value?.level).uppercased(with: Locale(identifier: "tr_TR")), color: Palette.stress(st?.value?.level))
+                    Caps(text: Copy.stressLevel(st?.value?.level).uppercased(), color: Palette.stress(st?.value?.level))
                 }
                 .padding(.top, 6)
             }
@@ -232,7 +232,7 @@ struct PlannerSmall: View {
             VStack(alignment: .leading, spacing: 2) {
                 Footer(status: m.status(metric: missing(p), short: true)) {
                     HStack {
-                        Text(Copy.suggestedBedtime).font(Typo.text(12)).foregroundStyle(Palette.secondary)
+                        Text(Copy.bedtime).font(Typo.text(12)).foregroundStyle(Palette.secondary)
                         Spacer(minLength: 4)
                         Text(Copy.plan(m.peak?.key))
                             .font(.system(size: 11, weight: .bold))

@@ -42,12 +42,12 @@ final class LockSnapshotTests: XCTestCase {
 
     func testInlineStrings() {
         let expected: [String: (today: String, planner: String)] = [
-            "normal": ("Recovery 72% · Strain 9.4", "Yatış 23:15"),
-            "awaiting": ("Recovery -- · Strain 0.8", "Yatış --"),
-            "calibrating": ("Recovery -- · Strain 6.2", "Yatış 23:15"),
-            "stale": ("Recovery 72% · Strain 9.4", "Yatış 23:15"),
-            "unreachable": ("Recovery 72% · Strain 9.4", "Yatış 23:15"),
-            "signedOut": ("Oturum açılmamış", "Oturum açılmamış"),
+            "normal": ("Recovery 72% · Strain 9.4", "Bedtime 23:15"),
+            "awaiting": ("Recovery -- · Strain 0.8", "Bedtime --"),
+            "calibrating": ("Recovery -- · Strain 6.2", "Bedtime 23:15"),
+            "stale": ("Recovery 72% · Strain 9.4", "Bedtime 23:15"),
+            "unreachable": ("Recovery 72% · Strain 9.4", "Bedtime 23:15"),
+            "signedOut": ("Not signed in", "Not signed in"),
         ]
         for (name, snap) in states {
             let m = Model(snap)
@@ -56,6 +56,6 @@ final class LockSnapshotTests: XCTestCase {
         }
         let empty = Model(Samples.Snapshots.unreachableNoCache)
         XCTAssertEqual(Inline.text(.today, empty), "Recovery -- · Strain --")
-        XCTAssertEqual(Inline.text(.planner, empty), "Yatış --")
+        XCTAssertEqual(Inline.text(.planner, empty), "Bedtime --")
     }
 }

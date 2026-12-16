@@ -35,7 +35,7 @@ final class FormatTests: XCTestCase {
     }
 
     func testDay() {
-        XCTAssertEqual(Fmt.day("2026-12-15"), "Sal 15 Ara")
+        XCTAssertEqual(Fmt.day("2026-12-15"), "Tue, Dec 15")
         XCTAssertEqual(Fmt.day("garbage"), "--")
     }
 }

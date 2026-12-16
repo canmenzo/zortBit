@@ -50,7 +50,7 @@ public enum Samples {
 
     public static let canonical = decode(canonicalJSON)
 
-    /// Morning before last night lands (States board "Uyku bekleniyor").
+    /// Morning before last night lands (States board "Waiting for sleep").
     public static let awaiting = patched([
         "dialsReason": ["reason": "awaiting_sleep_sync"],
         "recovery": missing("awaiting_sleep_sync"),

@@ -97,7 +97,7 @@ struct PlannerRectangular: View {
     var body: some View {
         let p = m.s?.planner.value
         VStack(alignment: .leading, spacing: 1) {
-            Label(Copy.suggestedBedtime, systemImage: "moon").font(Typo.text(11, .semibold)).lineLimit(1)
+            Label(Copy.bedtime, systemImage: "moon").font(Typo.text(11, .semibold)).lineLimit(1)
             NumberText(text: m.clock(ms: m.peak?.bedtimeAt), size: 30)
             Text(Copy.lockPlannerWake(m.clock(ms: p?.wakeAt), Fmt.hm(minutes: p?.needMin)))
                 .font(Typo.text(11)).lineLimit(1).minimumScaleFactor(0.8)
