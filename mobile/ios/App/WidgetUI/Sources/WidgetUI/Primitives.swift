@@ -1,5 +1,16 @@
 import SwiftUI
+import WidgetKit
 import WidgetModel
+
+extension View {
+    /// Reports this view's frame to Probe.frame, so tests can check that layout never moves.
+    func probed(_ name: String) -> some View {
+        background(GeometryReader { g in
+            let _ = Probe.frame?(name, g.frame(in: .global))
+            Color.clear
+        })
+    }
+}
 
 // Ring geometry from the canvases: a 360-unit circle with an 8-unit gap centred at 12 o'clock,
 // so the arc starts 4 degrees past the top and 352 units are drawable.
@@ -24,29 +35,32 @@ private struct RingArc: View {
 
 /// The app's dial ring. `fraction` is 0...1, nil draws the empty track.
 struct ScoreRing: View {
+    @Environment(\.widgetRenderingMode) private var mode
     let fraction: Double?
     let color: Color
     var lineWidth: CGFloat = 6
 
     var body: some View {
         ZStack {
-            RingArc(from: 0, to: 1, color: Palette.track, lineWidth: lineWidth)
+            RingArc(from: 0, to: 1, color: Palette.track(mode), lineWidth: lineWidth)
             if let fraction, fraction > 0 {
                 RingArc(from: 0, to: fraction, color: color, lineWidth: lineWidth).widgetAccentable()
             }
         }
+        .probed("ScoreRing")
     }
 }
 
 /// Strain ring: value on 0...21, the target range in grey and a white notch at the target's middle.
 struct StrainRing: View {
+    @Environment(\.widgetRenderingMode) private var mode
     let value: Double?
     let target: WidgetSummary.Target?
     var lineWidth: CGFloat = 6
 
     var body: some View {
         ZStack {
-            RingArc(from: 0, to: 1, color: Palette.track, lineWidth: lineWidth)
+            RingArc(from: 0, to: 1, color: Palette.track(mode), lineWidth: lineWidth)
             if let target {
                 RingArc(from: target.low / strainMax, to: target.high / strainMax, color: Palette.target, lineWidth: lineWidth)
             }
@@ -58,6 +72,7 @@ struct StrainRing: View {
                 RingArc(from: mid - 0.005, to: mid + 0.005, color: .white, lineWidth: lineWidth)
             }
         }
+        .probed("StrainRing")
     }
 }
 
@@ -93,22 +108,25 @@ struct Caps: View {
 
 /// Energy Bank's dashed bar: 2 on, 4 off, filled up to `fraction`.
 struct DashedBar: View {
+    @Environment(\.widgetRenderingMode) private var mode
     let fraction: Double?
     let color: Color
     var height: CGFloat = 20
 
     var body: some View {
+        let track = Palette.track(mode)
         Canvas { ctx, size in
             let fill = (fraction ?? 0) * size.width
             var x: CGFloat = 0
             while x + 2 <= size.width {
                 let tick = Path(CGRect(x: x, y: 0, width: 2, height: size.height))
-                ctx.fill(tick, with: .color(x < fill ? color : Palette.track))
+                ctx.fill(tick, with: .color(x < fill ? color : track))
                 x += 6
             }
         }
         .frame(height: height)
         .widgetAccentable()
+        .probed("DashedBar")
     }
 }
 
@@ -146,6 +164,7 @@ struct StressGauge: View {
             }
         }
         .frame(width: size, height: size)
+        .probed("StressGauge")
     }
 }
 
@@ -285,6 +304,7 @@ struct LockGauge: View {
             }
         }
         .rotationEffect(.degrees(135))
+        .probed("LockGauge")
     }
 }
 
@@ -306,5 +326,6 @@ struct LockMeter: View {
             }
         }
         .frame(height: 4)
+        .probed("LockMeter")
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 /// Colours from the canvases and the dark tokens in src/app/globals.css.
 enum Palette {
@@ -16,6 +17,8 @@ enum Palette {
     static let stressHigh = warning
 
     static let track = Color(hex: 0x33383C)
+    /// In accented (tinted) and vibrant modes the system recolours everything, so the dark track would vanish.
+    static func track(_ mode: WidgetRenderingMode) -> Color { mode == .fullColor ? track : Color.white.opacity(0.25) }
     static let target = Color(hex: 0x5A5E61)
     static let chip = Color(hex: 0x3B4244)
     static let tile = Color(hex: 0x232629)

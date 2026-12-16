@@ -192,7 +192,7 @@ struct RecoveryMedium: View {
                 ScoreRing(fraction: r?.value.map { $0 / 100 }, color: Palette.band(r?.value), lineWidth: 7)
                 VStack(spacing: 4) {
                     NumberText(text: Fmt.percent(r?.value), unit: "%", size: 36)
-                    Caps(text: label(Copy.Label.recovery, r), size: 10, color: Palette.secondary).minimumScaleFactor(0.6)
+                    RingLabel(base: Copy.Label.recovery, provisional: provisional(r))
                 }
                 .padding(.horizontal, 10)
             }

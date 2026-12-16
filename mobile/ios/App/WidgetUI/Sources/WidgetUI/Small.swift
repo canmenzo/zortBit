@@ -10,8 +10,28 @@ extension View {
 
 /// A caps label that gains "· GEÇİCİ" while its metric is provisional.
 func label<T>(_ base: String, _ metric: WidgetModel.Metric<T>?) -> String {
-    guard let metric, metric.value != nil, metric.provisional else { return base }
+    guard provisional(metric) else { return base }
     return "\(base) · \(Copy.provisional.uppercased(with: Locale(identifier: "tr_TR")))"
+}
+
+/// A value is on screen and still provisional.
+func provisional<T>(_ metric: WidgetModel.Metric<T>?) -> Bool {
+    metric?.value != nil && metric?.provisional == true
+}
+
+/// Label inside a ring: the metric name, with "GEÇİCİ" on its own line while provisional.
+struct RingLabel: View {
+    let base: String
+    let provisional: Bool
+
+    var body: some View {
+        VStack(spacing: 1) {
+            Caps(text: base, size: 10, color: Palette.secondary)
+            if provisional {
+                Caps(text: Copy.provisional.uppercased(with: Locale(identifier: "tr_TR")), size: 9, color: Palette.muted)
+            }
+        }
+    }
 }
 
 /// The bottom line of a small widget: the status when there is one, else the widget's own footer.
@@ -51,7 +71,7 @@ struct RecoverySmall: View {
                 ScoreRing(fraction: r?.value.map { $0 / 100 }, color: Palette.band(r?.value), lineWidth: 7)
                 VStack(spacing: 4) {
                     NumberText(text: Fmt.percent(r?.value), unit: "%", size: 36)
-                    Caps(text: label(Copy.Label.recovery, r), size: 10, color: Palette.secondary).minimumScaleFactor(0.6)
+                    RingLabel(base: Copy.Label.recovery, provisional: provisional(r))
                 }
                 .padding(.horizontal, 10)
             }
@@ -79,7 +99,7 @@ struct StrainSmall: View {
                 StrainRing(value: st?.value, target: m.s?.strainTarget, lineWidth: 7)
                 VStack(spacing: 4) {
                     NumberText(text: Fmt.one(st?.value), size: 36)
-                    Caps(text: label(Copy.Label.strain, st), size: 10, color: Palette.secondary).minimumScaleFactor(0.6)
+                    RingLabel(base: Copy.Label.strain, provisional: provisional(st))
                 }
                 .padding(.horizontal, 10)
             }
