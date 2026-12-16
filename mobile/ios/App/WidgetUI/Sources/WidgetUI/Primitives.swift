@@ -17,7 +17,7 @@ extension View {
 private let ringSpan = 352.0 / 360.0
 private let strainMax = 21.0
 
-/// Arc on a ring of `ringSpan`, from `a` to `b` as fractions of the drawable span.
+/// Arc from `from` to `to`, as fractions of the drawable span.
 private struct RingArc: View {
     let from: Double
     let to: Double

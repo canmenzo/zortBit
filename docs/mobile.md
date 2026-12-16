@@ -147,6 +147,83 @@ Releases are tagged `zortbit-v<version>` (`zortbit-v0.1.0`), with the IPA and AP
 Connect Google opens in Safari, which has its own Pulse session. Sign in to the server in Safari once and connect
 Google there; the server keeps the connection, so the app uses it from then on.
 
+### Widgets (iOS)
+
+Home Screen and Lock Screen widgets show today's scores without opening the app. They read one route,
+`GET /api/widget/summary` (`src/app/api/widget/summary/route.ts`), which returns a `WidgetSummary` for the signed-in
+user's day, built in `src/server/queries/widget.ts` from the same helpers as Home. So a widget never disagrees
+with Home. `src/server/queries/widget.example.json` is the canonical payload, and
+`mobile/ios/App/WidgetUI/Tests/WidgetModelTests/Fixtures/summary.json` must stay byte for byte the same.
+
+| Kind | Families | Opens |
+|---|---|---|
+| `recovery` | small, medium, Lock circular | `/recovery` |
+| `strain` | small, Lock circular | `/strain` |
+| `energy` | small, medium, Lock circular | `/` |
+| `sleep` | small | `/sleep` |
+| `stress` | small | `/health/stress` |
+| `planner` | small, medium, Lock rectangular, Lock inline | `/sleep` |
+| `today` | medium, large, Lock rectangular, Lock inline | each ring its screen, the rest `/` |
+| `pulseAge` | Lock rectangular | `/health/healthspan` |
+
+Taps open the app through `zortbit://open?path=<path>`. `DeepLink.path(from:)` accepts only the paths in the table.
+
+**Credentials.** The extension is a separate process with no WebView, so the app hands it the WebView's cookies for
+the saved server's host (the Cloudflare Access token and the Pulse session) through the App Group container, in
+`widget-link.json`. The extension replays them on an ephemeral `URLSession`, only to that host (a secure cookie only
+over HTTPS), and never follows a redirect. No server code, token table or Cloudflare change is involved. Changing the
+server clears the link, so cookies never go to another host. Signing out, or the Access session lapsing after 30
+days, turns the widgets to "Oturum açılmamış" until the app is opened and signed in again.
+
+**App Group.** iloader rewrites the group id per team (`group.dev.menzo.zortbit.<TEAM>`), so `AppGroup.id` reads it
+from the signing profile at runtime and falls back to `group.dev.menzo.zortbit` without one. If a widget stays signed
+out on the phone while the app is signed in, this lookup is the first thing to check.
+
+**Refresh.** Every kind shares one cached snapshot (`widget-snapshot.json`): a fetch under 10 minutes old answers
+without a request, so eight widgets cost one request. Widgets reload every 30 minutes, every 15 after a failed
+request or while last night's sleep is awaited between 05:00 and 11:00, and hourly between 00:00 and 05:00. The
+server syncs every 15 minutes, so faster polling would only spend WidgetKit's budget. Data turns stale two hours
+after the fetch or at the next local midnight. Opening the app refreshes every widget at once.
+
+**States.** A widget never shows a made-up number. A missing value is "--" and the layout stays put.
+
+| State | What the widget shows |
+|---|---|
+| Value missing | "--", and the metric's reason ("Dün gecenin uykusu bekleniyor", "Kalibrasyon: 3 gece kaldı", ...) |
+| Provisional value | The value, with "GEÇİCİ" beside the label (Home Screen only) |
+| Stale | Last values faded, "Son veri 07:12" |
+| Server unreachable | Last values faded, "Sunucuya ulaşılamadı" |
+| Signed out | All "--", "Oturum açılmamış · Bağlanmak için dokun" |
+| Google disconnected | Values as sent, "Google bağlantısı koptu" |
+
+Lock Screen widgets have no status line: they show "--" and keep their shape.
+
+**Code.** Two local Swift packages hold almost all of it, so `xcodebuild test` reaches it without the app:
+
+- `mobile/ios/App/WidgetUI` has two products. `WidgetModel` holds the payload types, `WidgetSnapshot`, `DeepLink`
+  and sample summaries. `WidgetUI` holds every view behind `WidgetRootView(kind:snapshot:)`; all widget copy is in
+  `Sources/WidgetUI/Copy.swift` (Turkish, as designed).
+- `mobile/ios/App/WidgetData` loads, classifies and caches the summary, and plans the timeline.
+
+To add a widget: add the case to `WidgetKind`, its families in `WidgetKind+Info.swift`, a view in `WidgetUI`
+routed from `WidgetBody`, and its strings in `Copy.swift`. Link only through `Dest`; a test checks every
+destination against `DeepLink.paths`. Then run the package tests on any iOS 17 or later simulator (`SIM` is its name). They render every kind in every
+state into PNGs:
+
+```sh
+cd mobile/ios/App/WidgetUI
+TEST_RUNNER_SNAPSHOT_DIR=$PWD/.build/snapshots xcodebuild test -scheme WidgetUI-Package \
+  -destination "platform=iOS Simulator,name=$SIM"
+```
+
+The PNGs are `ImageRenderer` approximations. WidgetKit's tinting and vibrancy show only on a device.
+
+The widget packages need iOS 17, the floor for WidgetKit's `containerBackground`.
+
+**No Live Activity.** A live Strain or heart rate card would need APNs, which a free signing team lacks; a WebView
+shell has no background runtime to update it; and the server has no workout in progress to show, since workouts
+arrive finished through Google Health. A card frozen at its starting numbers would break the no made-up numbers rule.
+
 ## Rebrand it for your fork
 
 1. **App id and name.** `appId` and `appName` in `mobile/capacitor.config.json`; on Android also `namespace` and
