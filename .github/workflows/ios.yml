@@ -1,0 +1,92 @@
+# Builds the iOS app in mobile/ with its widgets (docs/mobile.md): the widget packages' tests on a simulator, then the
+# unsigned IPA from mobile/scripts/build-ipa.sh as an artifact. A zortbit-v<version> tag also publishes it on a GitHub
+# release. Fork only; mobile.yml (Android) is upstream's and stays as it is.
+name: iOS
+
+on:
+  push:
+    branches: [main]
+    paths: [mobile/ios/**, mobile/www/**, mobile/package.json, mobile/scripts/build-ipa.sh, .github/workflows/ios.yml]
+    tags: [zortbit-v*]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    name: ipa
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - run: xcodebuild -version
+      - uses: actions/checkout@v7
+        with:
+          # The build number is the commit count.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: mobile/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      - name: simulator
+        id: sim
+        run: |
+          udid=$(xcrun simctl list devices available --json | jq -r '
+            [.devices | to_entries[] | select(.key | test("iOS-")) | .key as $rt | .value[] | select(.name | startswith("iPhone"))
+              | {udid, v: ($rt | capture("iOS-(?<a>[0-9]+)-(?<b>[0-9]+)") | [(.a | tonumber), (.b | tonumber)])}]
+            | sort_by(.v) | last | .udid // empty')
+          test -n "$udid" || { echo "No iPhone simulator on this runner." >&2; exit 1; }
+          xcrun simctl list devices | grep "$udid"
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: widget package tests
+        run: |
+          for pkg in WidgetData:WidgetData WidgetUI:WidgetUI-Package; do
+            (cd "mobile/ios/App/${pkg%%:*}" && xcodebuild test -scheme "${pkg##*:}" \
+              -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" -derivedDataPath "$RUNNER_TEMP/dd-${pkg%%:*}")
+          done
+      - run: bash mobile/scripts/build-ipa.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zortbit-ios
+          path: .scratch/dist/zortBit-ios-v*-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/zortbit-v')
+    needs: ipa
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: tag matches the version
+        run: |
+          want="zortbit-v$(node -p 'require("./mobile/package.json").version')"
+          test "$GITHUB_REF_NAME" = "$want" || { echo "Tag $GITHUB_REF_NAME does not match $want (mobile/package.json)." >&2; exit 1; }
+      - uses: actions/download-artifact@v7
+        with:
+          name: zortbit-ios
+      - name: release
+        run: |
+          {
+            echo "Unsigned iOS build with Home Screen and Lock Screen widgets. Sign and sideload it; see docs/mobile.md."
+            echo
+            grep '^Required Notice:' LICENSE
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" zortBit-ios-v*-unsigned.ipa --repo "$GITHUB_REPOSITORY" \
+            --title "zortBit $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

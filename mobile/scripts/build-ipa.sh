@@ -32,6 +32,15 @@ xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sd
   MARKETING_VERSION="$V" CURRENT_PROJECT_VERSION="$B" CODE_SIGNING_ALLOWED=NO build
 
 app="$dd/Build/Products/Release-iphoneos/App.app"
+appex="$app/PlugIns/ZortBitWidgets.appex"
+plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1/Info.plist"; }
+fail() { echo "Bad build: $*" >&2; exit 1; }
+[ -f "$appex/Info.plist" ] || fail "no widget extension at $appex"
+[ "$(plist "$appex" CFBundleIdentifier)" = "$(plist "$app" CFBundleIdentifier).widgets" ] || fail "widget bundle id is not the app's plus .widgets"
+for b in "$app" "$appex"; do
+  [ "$(plist "$b" CFBundleShortVersionString)" = "$V" ] && [ "$(plist "$b" CFBundleVersion)" = "$B" ] || fail "$(basename "$b") is not version $V ($B)"
+done
+
 stage=$(mktemp -d "$scratch/ipa.XXXXXX")
 trap 'rm -rf "$stage"' EXIT
 mkdir "$stage/Payload"
@@ -42,8 +51,7 @@ mkdir -p "$scratch/dist"
 rm -f "$ipa"
 (cd "$stage" && zip -qry "$ipa" Payload)
 
-plist() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
-echo "Bundle id: $(plist CFBundleIdentifier)"
-echo "Version:   $(plist CFBundleShortVersionString) ($(plist CFBundleVersion))"
+echo "Bundle id: $(plist "$app" CFBundleIdentifier), widgets $(plist "$appex" CFBundleIdentifier)"
+echo "Version:   $(plist "$app" CFBundleShortVersionString) ($(plist "$app" CFBundleVersion)), widgets $(plist "$appex" CFBundleShortVersionString) ($(plist "$appex" CFBundleVersion))"
 echo "IPA:       $ipa"
 shasum -a 256 "$ipa"
