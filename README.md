@@ -23,13 +23,9 @@ Daily scores from what your Fitbit or Pixel Watch syncs to Google Health. Built 
 <div align="center">
 
 <a href="docs/setup.md"><img src="docs/badges/self-host.svg" alt="Self-host on your server" height="56"></a>
-<a href="https://github.com/adityaongit/pulse-mobile/releases/latest"><img src="docs/badges/android.svg" alt="Available on Android" height="56"></a>
 
 **Self-host:** one Docker container with Postgres behind HTTPS, for you and the people you invite. The [setup guide](docs/setup.md)
 walks through Google Cloud, Docker and Tailscale.
-
-**Android:** [Pulse Mobile](https://github.com/adityaongit/pulse-mobile) needs no server or account and scores everything on your
-phone, from Health Connect.
 
 </div>
 
@@ -56,8 +52,10 @@ docker compose -f compose.dev.yaml up -d && pnpm dev    # http://localhost:3000
 
 A fork of [adityaongit/pulse](https://github.com/adityaongit/pulse). Changes:
 
+<img src="docs/screenshots/ios-widgets.png" alt="zortBit iOS widgets: large, medium, small and Lock Screen" width="100%">
+
 - **iOS widgets:** Home Screen (small, medium, large) and Lock Screen widgets with today's scores, fed by `GET /api/widget/summary`
-- **iOS app shell:** rebranded as zortBit (`dev.menzo.zortbit`), iOS 17, reproducible unsigned IPA build and an iOS CI workflow
+- **iOS app shell:** rebranded as zortBit, iOS 17, reproducible unsigned IPA build and an iOS CI workflow
 - **Security:** Google OAuth tokens encrypted at rest; write scopes requested only when you log that kind of data
 - **Fixes:** the app shell shows why a server can't be reached and handles 5xx pages; the coach no longer replays saved reasoning
 
