@@ -52,6 +52,17 @@ pnpm install && cp .env.example .env
 docker compose -f compose.dev.yaml up -d && pnpm dev    # http://localhost:3000
 ```
 
+## This fork (zortBit)
+
+A fork of [adityaongit/pulse](https://github.com/adityaongit/pulse). Changes:
+
+- **iOS widgets:** Home Screen (small, medium, large) and Lock Screen widgets with today's scores, fed by `GET /api/widget/summary`
+- **iOS app shell:** rebranded as zortBit (`dev.menzo.zortbit`), iOS 17, reproducible unsigned IPA build and an iOS CI workflow
+- **Security:** Google OAuth tokens encrypted at rest; write scopes requested only when you log that kind of data
+- **Fixes:** the app shell shows why a server can't be reached and handles 5xx pages; the coach no longer replays saved reasoning
+
+Details: [docs/mobile.md](docs/mobile.md#this-fork-zortbit).
+
 ## Documentation
 
 [Setup](docs/setup.md) · [Other setups](docs/other-setups.md) · [Admin](docs/admin.md) · [PWA](docs/pwa.md) ·
