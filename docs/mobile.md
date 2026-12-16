@@ -28,11 +28,12 @@ flowchart TD
 | Picker | `mobile/www/index.html` | Bundled. Normalises the address to an `https://` origin and checks that it answers (any HTTP status counts, so a sign-in redirect from an access proxy passes). |
 | Error page | `mobile/www/error.html` | Bundled and self-contained. Shown when the server can't be reached or answers 5xx; Pulse's own 404s stay visible. Asks whether Tailscale is connected with its DNS on for a `*.ts.net` server (those names resolve only through Tailscale DNS), and tries again when the app comes back to the foreground. |
 | Android runtime | `mobile/android/app/src/main/java/.../MainActivity.java`, `ServerStore.java`, `PulseServerPlugin.java`, `ShellWebViewClient.java` | The app's origin stays the bundled `https://localhost`; the saved server is loaded as a plain page that `ShellWebViewClient` lets into the WebView. System Back walks the server's history. |
-| iOS runtime | `mobile/ios/App/App/PulseShell.swift`, `SceneDelegate.swift` | Sets the saved server through `instanceDescriptor()`, and answers plugin calls only from the bundled `capacitor://localhost` pages. `ShellNavigation` wraps Capacitor's navigation delegate: a main-frame 5xx loads the error page (Capacitor has no response check on iOS), and a cancelled load doesn't. |
+| iOS runtime | `mobile/ios/App/App/PulseShell.swift`, `SceneDelegate.swift`, `WidgetBridge.swift` | Sets the saved server through `instanceDescriptor()`, and answers plugin calls only from the bundled `capacitor://localhost` pages. `ShellNavigation` wraps Capacitor's navigation delegate: a main-frame 5xx loads the error page (Capacitor has no response check on iOS), and a cancelled load doesn't. `WidgetBridge` hands the widgets their cookies and opens widget taps ([Widgets](#widgets-ios)). |
+| iOS widgets | `mobile/ios/App/ZortBitWidgets/` (extension target), `mobile/ios/App/WidgetUI`, `mobile/ios/App/WidgetData` | The `ZortBitWidgets` WidgetKit extension (`dev.menzo.zortbit.widgets`), embedded in the app. Its one file is glue; the two local packages hold the views and the data layer. |
 | `PulseServer` plugin | both | `get()`, `set({ url })`, `pick()`. `set` and `pick` restart the WebView. Callable from the bundled pages only. |
 | Change server | Android `res/xml/shortcuts.xml`, iOS `UIApplicationShortcutItems` | Long-press the app icon. |
 | Icons and launch screens | `mobile/scripts/gen-assets.py` → `mobile/assets/` → `pnpm assets` | Same mark and colours as the PWA icons. |
-| CI | `.github/workflows/mobile.yml` | Builds the APK; signs and publishes it when the secrets are set. |
+| CI | `.github/workflows/mobile.yml`, `.github/workflows/ios.yml` | `mobile.yml` (upstream's) builds the APK and signs and publishes it when the secrets are set. `ios.yml` (this fork's) runs the widget package tests and builds the unsigned IPA ([This fork](#this-fork-zortbit)). |
 
 Navigation stays on the server (same scheme, host and port) and on `*.cloudflareaccess.com` (Cloudflare Access
 sign-in). Any other host opens in the system browser. Behind a different sign-in proxy (Authelia, Authentik, …), add
@@ -120,7 +121,8 @@ mobile/scripts/build-ipa.sh
 It refuses a dirty git tree, runs `pnpm install --frozen-lockfile` and `cap sync ios`, and builds Release for
 `iphoneos` with code signing off. The build number is the commit count (`BUILD_NUMBER`, else 1, in a copy without
 `.git`). It writes `.scratch/dist/zortBit-ios-v<version>-unsigned.ipa` at the repo root and prints the bundle id,
-version and SHA-256. Derived data goes to `.scratch/dd`.
+version and SHA-256. Derived data goes to `.scratch/dd`. It fails unless the app carries
+`PlugIns/ZortBitWidgets.appex` with the app's bundle id plus `.widgets` and the same version and build number.
 
 The IPA carries no signature and no entitlements, so any Apple ID can re-sign it: sideload it with a re-signing tool
 (Sideloadly, AltStore, …) and a free Apple ID. A free Apple ID's signature lasts 7 days; re-sign and reinstall
@@ -140,7 +142,11 @@ It mirrors the IPA script (clean tree, same version and build number), runs `cap
 `./gradlew testDebugUnitTest assembleRelease`, writes `.scratch/dist/zortBit-android-v<version>.apk` and prints the
 signing certificate and SHA-256. Keep using the same key, or Android refuses the update until the app is uninstalled.
 
-Releases are tagged `zortbit-v<version>` (`zortbit-v0.1.0`), with the IPA and APK attached.
+Releases are tagged `zortbit-v<version>` (`zortbit-v0.2.0`). `.github/workflows/ios.yml` runs on GitHub's macOS
+runners: on pushes to `main` that touch the iOS app it runs the `WidgetData` and `WidgetUI` package tests on the
+newest iPhone simulator and uploads the IPA as an artifact. On a `zortbit-v*` tag it also checks that the tag
+matches `mobile/package.json` and publishes the IPA on a release whose notes carry the two `Required Notice:` lines
+from `LICENSE`. Without Actions, build the IPA on the Mac and run `gh release create zortbit-v<version>` by hand.
 
 ### Connect Google on iPhone
 
@@ -204,6 +210,12 @@ Lock Screen widgets have no status line: they show "--" and keep their shape.
   and sample summaries. `WidgetUI` holds every view behind `WidgetRootView(kind:snapshot:)`; all widget copy is in
   `Sources/WidgetUI/Copy.swift` (Turkish, as designed).
 - `mobile/ios/App/WidgetData` loads, classifies and caches the summary, and plans the timeline.
+- `mobile/ios/App/ZortBitWidgets/ZortBitWidgets.swift` is the extension target's only file: one `StaticConfiguration`
+  per kind, each rendering `WidgetRootView` from `SummaryLoader` and `TimelinePlan`.
+- `mobile/ios/App/App/WidgetBridge.swift` is the app side. It copies the cookies when the app becomes active or goes
+  to the background and after a server page loads, refreshes every widget when they changed or the app came to the
+  front, clears the link on a server change, and opens `zortbit://open` taps (cold start and while running) through
+  `SceneDelegate`.
 
 To add a widget: add the case to `WidgetKind`, its families in `WidgetKind+Info.swift`, a view in `WidgetUI`
 routed from `WidgetBody`, and its strings in `Copy.swift`. Link only through `Dest`; a test checks every
