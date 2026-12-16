@@ -24,6 +24,7 @@
 		7A1D0E000000000000000034 /* WidgetModel in Frameworks */ = {isa = PBXBuildFile; productRef = 7A1D0E00000000000000002A /* WidgetModel */; };
 		7A1D0E000000000000000035 /* WidgetUI in Frameworks */ = {isa = PBXBuildFile; productRef = 7A1D0E00000000000000002B /* WidgetUI */; };
 		7A1D0E000000000000000036 /* WidgetData in Frameworks */ = {isa = PBXBuildFile; productRef = 7A1D0E00000000000000002C /* WidgetData */; };
+		7A1D0E00000000000000003D /* WidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A1D0E00000000000000003C /* WidgetBridge.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -44,6 +45,7 @@
 		7A1D0E000000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7A1D0E000000000000000004 /* ZortBitWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ZortBitWidgets.entitlements; sourceTree = "<group>"; };
 		7A1D0E000000000000000005 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		7A1D0E00000000000000003C /* WidgetBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetBridge.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXContainerItemProxy section */
@@ -119,6 +121,7 @@
 				7A1D0E000000000000000005 /* App.entitlements */,
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
 				9582B6842FE993A50072D4E8 /* PulseShell.swift */,
+				7A1D0E00000000000000003C /* WidgetBridge.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -264,6 +267,7 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				9582B6852FE993A70072D4E8 /* PulseShell.swift in Sources */,
+				7A1D0E00000000000000003D /* WidgetBridge.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

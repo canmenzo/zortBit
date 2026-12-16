@@ -1,5 +1,7 @@
 import UIKit
 import Capacitor
+import WebKit
+import WidgetModel
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
@@ -14,8 +16,22 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window?.rootViewController = MainViewController()
         window?.makeKeyAndVisible()
 
+        // A cold start from a widget: the deep link replaces the server's first load.
+        if let url = connectionOptions.urlContexts.first?.url, DeepLink.path(from: url) != nil {
+            DispatchQueue.main.async { [weak self] in _ = WidgetBridge.open(url, in: self?.window) }
+        }
         SceneDelegateProxy.shared.scene(scene, willConnectTo: session, options: connectionOptions)
     }
+
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        WidgetBridge.sync(webView, refresh: true)
+    }
+
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        WidgetBridge.sync(webView, refresh: false)
+    }
+
+    private var webView: WKWebView? { (window?.rootViewController as? CAPBridgeViewController)?.webView }
 
     func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) {
         guard shortcutItem.type == ServerStore.changeServerShortcut else { return completionHandler(false) }
@@ -25,6 +41,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+        if let url = URLContexts.first?.url, WidgetBridge.open(url, in: window) { return }
         SceneDelegateProxy.shared.scene(scene, openURLContexts: URLContexts)
     }
 

@@ -95,6 +95,12 @@ final class ShellNavigation: NSObject, WKNavigationDelegate {
         webView.load(URLRequest(url: errorURL))
     }
 
+    // A page on the server finished loading: sign-in and sign-out show up here as cookie changes.
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        capacitor.webView(webView, didFinish: navigation)
+        if let server = ServerStore.url, webView.url?.host == URL(string: server)?.host { WidgetBridge.sync(webView, refresh: false) }
+    }
+
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         if !Self.cancelled(error) { capacitor.webView(webView, didFail: navigation, withError: error) }
     }
@@ -150,12 +156,14 @@ public class PulseServerPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
         ServerStore.save(origin)
+        WidgetBridge.clear()
         call.resolve()
         restart()
     }
 
     @objc func pick(_ call: CAPPluginCall) {
         ServerStore.requestPicker()
+        WidgetBridge.clear()
         call.resolve()
         restart()
     }
