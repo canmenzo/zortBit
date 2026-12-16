@@ -193,7 +193,7 @@ function monitorAlert(row: DayRow | undefined): HomeVM["monitorAlert"] {
   return { kind: illness ? "illness" : "flagged", count: flagged.length, names: flagged.map((v) => VITAL_LABEL[v.key]) };
 }
 
-function monitorSummary(row: DayRow | undefined, isToday: boolean): HomeVM["monitor"] {
+export function monitorSummary(row: DayRow | undefined, isToday: boolean): HomeVM["monitor"] {
   const hm = row?.healthMonitor;
   if (!hm) return none(isToday ? "awaiting_sleep_sync" : "band_not_worn");
   if (hm.reason !== null) return none(nightReason(hm.reason, isToday));
